@@ -6,6 +6,7 @@ import { openReviewPostHref } from "./external-links";
 import {
 	fitOpenReviewContext,
 	openReviewContextNotes,
+	openReviewSpeaker,
 	openReviewThreads,
 	REVIEW_FIELDS,
 } from "./openreview";
@@ -32,8 +33,11 @@ export function openReviewQuote(
 ): SelectionInput {
 	const notes = openReviewContextNotes(thread ?? forum.notes);
 	const refs = new Map(notes.map((note, i) => [note.id, i + 1]));
-	const reviews = openReviewThreads(forum.notes).filter(
-		({ note }) => note.kind === "review",
+	const reviews = new Map(
+		openReviewThreads(forum.notes).map(({ note, reviewNumber }) => [
+			note.id,
+			reviewNumber,
+		]),
 	);
 	const sourceUrl = thread?.[0]
 		? openReviewPostHref(forum.url, thread[0].id)
@@ -44,11 +48,10 @@ export function openReviewQuote(
 		const parent = note.replyTo && refs.get(note.replyTo);
 		const role =
 			note.kind === "review"
-				? t("review", {
-						number:
-							reviews.findIndex(({ note: root }) => root.id === note.id) + 1,
-					})
-				: t(note.kind);
+				? t("review", { number: reviews.get(note.id) })
+				: note.kind === "reviewerComment"
+					? openReviewSpeaker(note, t)
+					: t(note.kind);
 		return {
 			role,
 			heading: [

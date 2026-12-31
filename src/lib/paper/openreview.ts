@@ -1,6 +1,5 @@
 import type { TFunction } from "i18next";
 import type { OpenReviewKind, OpenReviewNote } from "@/generated/bindings";
-
 import { OPENREVIEW_CONTEXT_CHARS } from "@/lib/agent/selection-source-kind";
 
 const order: Record<OpenReviewKind, number> = {
