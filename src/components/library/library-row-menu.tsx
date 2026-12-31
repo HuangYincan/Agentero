@@ -132,6 +132,7 @@ export type LibraryRowMenuProps = {
 	selectedKeys: ReadonlySet<string>;
 	onOpenPaper: (paper: PaperMetadata) => void;
 	onOpenReview?: (paper: PaperMetadata) => void;
+	onCheckReviews?: (papers: PaperMetadata[]) => void;
 	onRefreshMetadata?: (paper: PaperMetadata) => void;
 	onReanalyzeLayout?: (papers: PaperLibraryRow[]) => void;
 	/** Batch actions shared with the floating selection bar. */
@@ -268,6 +269,7 @@ export function LibraryPaperMenuItems({
 		selectedKeys,
 		onOpenPaper,
 		onOpenReview,
+		onCheckReviews,
 		onRefreshMetadata,
 		onReanalyzeLayout,
 		onAddToChat,
@@ -324,6 +326,12 @@ export function LibraryPaperMenuItems({
 						{t("papersLibrary.move.action")}
 					</Item>
 				) : null}
+				{canEditMeta && onCheckReviews && (
+					<Item onSelect={() => onCheckReviews(selectedPapers)}>
+						<OpenReviewIcon monochrome className="size-3.5" />
+						{t("openReviewDiscovery.query")}
+					</Item>
+				)}
 				{canEditMeta && onReanalyzeLayout && reanalyzable.length > 0 ? (
 					<Item onSelect={() => onReanalyzeLayout(reanalyzable)}>
 						<ScanText className="size-3.5" />
