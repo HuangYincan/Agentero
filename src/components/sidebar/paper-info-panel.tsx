@@ -577,10 +577,7 @@ export function PaperInfoPanel({
 	const codeRepoUrl = targets.codeRepoUrl;
 	const openreviewUrl = targets.openreviewUrl;
 	const forumUrl = openReviewSourceHref(openreviewUrl);
-	const reviews = useOpenReview(
-		forumUrl,
-		`${vaultPath ?? ""}\0${meta?.path || meta?.id || ""}`,
-	);
+	const reviews = useOpenReview(forumUrl, vaultPath, meta);
 	const showingReviews = open && !!reviews.current;
 	const infoBody = useRef<HTMLDivElement>(null);
 	const reviewButton = useRef<HTMLButtonElement>(null);
