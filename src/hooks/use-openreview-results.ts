@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { commands, type OpenReviewResult } from "@/generated/bindings";
 import i18n from "@/i18n";
 import {
@@ -26,7 +26,9 @@ export function useOpenReviewResults(
 	const [summaries, setSummaries] = useState(
 		() => new Map<string, (ReviewSummary & { title?: string | null }) | null>(),
 	);
-	const previews = useRef(new Map<string, OpenReviewResult>());
+	const [previews, setPreviews] = useState(
+		() => new Map<string, OpenReviewResult>(),
+	);
 	const [paused, setPaused] = useState(false);
 	const [error, setError] = useState<CheckError | null>(null);
 	const [pending, setPending] = useState<string | null>(null);
@@ -36,13 +38,16 @@ export function useOpenReviewResults(
 		result?: OpenReviewResult,
 		problem?: ReviewProblem,
 	) {
-		previews.current.delete(url);
-		if (result && !result.cachePath) {
-			previews.current.set(url, result);
-			const first = previews.current.keys().next().value;
-			if (first && previews.current.size > REVIEW_PAGE_SIZE)
-				previews.current.delete(first);
-		}
+		setPreviews((prev) => {
+			const next = new Map(prev);
+			next.delete(url);
+			if (result && !result.cachePath) {
+				next.set(url, result);
+				const first = next.keys().next().value;
+				if (first && next.size > REVIEW_PAGE_SIZE) next.delete(first);
+			}
+			return next;
+		});
 		setSummaries((prev) => {
 			const next = new Map(prev);
 			if (summary) next.set(url, { ...summary, title: result?.forum.title });
@@ -111,7 +116,7 @@ export function useOpenReviewResults(
 		paused,
 		error,
 		pending: active && !paused ? pending : null,
-		preview: (url: string) => previews.current.get(url),
+		preview: (url: string) => previews.get(url),
 		remember,
 		pause: () => setPaused(true),
 		resume: () => {
