@@ -11,18 +11,15 @@ import { useTranslation } from "react-i18next";
 import { OpenReviewChatButton } from "@/components/sidebar/openreview-chat";
 import { OpenReviewGuide } from "@/components/sidebar/openreview-guide";
 import { openReviewInSidebar } from "@/components/sidebar/openreview-link";
+import { OpenReviewPosts } from "@/components/sidebar/openreview-thread";
 import { useOpenReviewTask } from "@/components/sidebar/use-openreview-task";
 import { Button } from "@/components/ui/button";
-import {
-	commands,
-	type OpenReviewForum,
-	type OpenReviewNote,
-} from "@/generated/bindings";
+import { commands, type OpenReviewForum } from "@/generated/bindings";
 import { useSettings } from "@/hooks/use-app-stores";
-import { openReviewPostHref } from "@/lib/paper/external-links";
 import {
+	openReviewSpeaker,
 	openReviewThreads,
-	REVIEW_FIELDS,
+	type ReviewThread,
 	shortOpenReviewScore,
 } from "@/lib/paper/openreview";
 import {
@@ -95,56 +92,14 @@ export function useOpenReview(url: string | null, paperKey: string) {
 	return { current, load, close: () => setState(null) };
 }
 
-function NoteText({
-	note,
-	url,
-	translations,
-}: {
-	note: OpenReviewNote;
-	url: string;
-	translations?: ReadonlyMap<string, string>;
-}) {
-	const { t } = useTranslation("sidebar", { keyPrefix: "paperInfo.reviews" });
-	const render = (value: string) => translations?.get(value) ?? value;
-	return (
-		<div className="flex select-text flex-col gap-2 text-xs leading-relaxed [overflow-wrap:anywhere]">
-			{REVIEW_FIELDS.map((key) =>
-				note[key] ? (
-					<div key={key}>
-						<div className="font-medium text-muted-foreground">{t(key)}</div>
-						<p className="whitespace-pre-wrap">
-							{key === "rating" || key === "confidence" || key === "decision"
-								? note[key]
-								: render(note[key])}
-						</p>
-					</div>
-				) : null,
-			)}
-			{note.text && <p className="whitespace-pre-wrap">{render(note.text)}</p>}
-			<a
-				className="inline-flex w-fit items-center gap-1 text-muted-foreground hover:text-foreground hover:underline"
-				href={openReviewPostHref(url, note.id)}
-				onClick={openReviewInSidebar}
-				target="_blank"
-				rel="noreferrer"
-			>
-				{t("source")}
-				<ExternalLink className="size-3" aria-hidden />
-			</a>
-		</div>
-	);
-}
-
 function ThreadContent({
-	note,
-	replies,
+	thread,
 	forum,
 }: {
-	note: OpenReviewNote;
-	replies: OpenReviewNote[];
+	thread: ReviewThread;
 	forum: OpenReviewForum;
 }) {
-	const { url } = forum;
+	const { note, replies } = thread;
 	const { t } = useTranslation("sidebar", { keyPrefix: "paperInfo.reviews" });
 	const { task, run, stop } =
 		useOpenReviewTask<Map<string, string>>("translate");
@@ -202,13 +157,11 @@ function ThreadContent({
 					</span>
 				)}
 			</div>
-			<NoteText note={note} url={url} translations={translations} />
-			{replies.map((reply) => (
-				<div key={reply.id} className="border-l-2 pl-2">
-					<p className="mb-1 text-xs font-medium">{t(reply.kind)}</p>
-					<NoteText note={reply} url={url} translations={translations} />
-				</div>
-			))}
+			<OpenReviewPosts
+				thread={thread}
+				url={forum.url}
+				translations={translations}
+			/>
 		</div>
 	);
 }
@@ -227,65 +180,67 @@ function ReviewList({ forum }: { forum: OpenReviewForum }) {
 		i18n.language,
 	].join(":");
 	const threads = openReviewThreads(forum.notes);
-	let number = 0;
 	return (
 		<div className="@container/reviews divide-y">
 			{!threads.some(({ note }) => note.kind === "review") && (
 				<p className="py-2 text-xs text-muted-foreground">{t("empty")}</p>
 			)}
-			{threads.map(({ note, replies }) => (
-				<details key={note.id} className="group/review">
-					<summary className="sticky top-0 z-10 flex cursor-pointer list-none flex-wrap items-center gap-1 rounded-sm bg-sidebar py-2 text-xs hover:bg-muted focus-visible:ring-1 focus-visible:ring-ring @[13rem]/reviews:gap-x-2 [&::-webkit-details-marker]:hidden">
-						<span className="inline-flex items-center gap-1 font-medium">
-							<ChevronRight
-								className="size-3.5 text-muted-foreground group-open/review:rotate-90"
-								aria-hidden
-							/>
-							{note.kind === "review"
-								? t("review", { number: ++number })
-								: t(note.kind)}
-						</span>
-						{note.decision && (
-							<span className="font-medium [overflow-wrap:anywhere]">
-								{note.decision}
+			{threads.map((thread) => {
+				const { note, replies, reviewNumber } = thread;
+				return (
+					<details key={note.id} className="group/review">
+						<summary className="sticky top-0 z-10 flex cursor-pointer list-none flex-wrap items-center gap-1 rounded-sm bg-sidebar py-2 text-xs hover:bg-muted focus-visible:ring-1 focus-visible:ring-ring @[13rem]/reviews:gap-x-2 [&::-webkit-details-marker]:hidden">
+							<span className="inline-flex items-center gap-1 font-medium">
+								<ChevronRight
+									className="size-3.5 text-muted-foreground group-open/review:rotate-90"
+									aria-hidden
+								/>
+								{reviewNumber
+									? t("review", { number: reviewNumber })
+									: note.kind === "reviewerComment"
+										? openReviewSpeaker(note, t)
+										: t(note.kind)}
 							</span>
-						)}
-						{(["rating", "confidence"] as const).map((key) => {
-							const value = note[key];
-							return value ? (
+							{note.decision && (
+								<span className="font-medium [overflow-wrap:anywhere]">
+									{note.decision}
+								</span>
+							)}
+							{(["rating", "confidence"] as const).map((key) => {
+								const value = note[key];
+								return value ? (
+									<span
+										key={key}
+										className="min-w-0 truncate text-caption text-muted-foreground"
+										title={value}
+									>
+										{t(key)} <span className="sr-only">{value}</span>
+										<strong
+											aria-hidden
+											className="text-foreground tabular-nums"
+										>
+											{shortOpenReviewScore(value)}
+										</strong>
+									</span>
+								) : null;
+							})}
+							{replies.length > 0 && (
 								<span
-									key={key}
-									className="min-w-0 truncate text-caption text-muted-foreground"
-									title={value}
+									className="ml-auto inline-flex items-center gap-1 text-caption text-muted-foreground"
+									title={t("replies", { count: replies.length })}
 								>
-									{t(key)}{" "}
-									<strong className="text-foreground tabular-nums">
-										{shortOpenReviewScore(value)}
-									</strong>
+									<MessageSquare className="size-3" aria-hidden />
+									<span aria-hidden>{replies.length}</span>
+									<span className="sr-only">
+										{t("replies", { count: replies.length })}
+									</span>
 								</span>
-							) : null;
-						})}
-						{replies.length > 0 && (
-							<span
-								className="ml-auto inline-flex items-center gap-1 text-caption text-muted-foreground"
-								title={t("replies", { count: replies.length })}
-							>
-								<MessageSquare className="size-3" aria-hidden />
-								<span aria-hidden>{replies.length}</span>
-								<span className="sr-only">
-									{t("replies", { count: replies.length })}
-								</span>
-							</span>
-						)}
-					</summary>
-					<ThreadContent
-						key={languageKey}
-						note={note}
-						replies={replies}
-						forum={forum}
-					/>
-				</details>
-			))}
+							)}
+						</summary>
+						<ThreadContent key={languageKey} thread={thread} forum={forum} />
+					</details>
+				);
+			})}
 		</div>
 	);
 }
@@ -328,7 +283,10 @@ export function OpenReviewPanel({
 					</Button>
 				)}
 			</div>
-			<div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+			<div
+				data-review-scroll
+				className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
+			>
 				{status === "ready" ? (
 					<>
 						<OpenReviewGuide forum={state.forum} />
