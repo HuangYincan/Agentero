@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { useEffect, useEffectEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { OpenReviewChatButton } from "@/components/sidebar/openreview-chat";
 import { openReviewInSidebar } from "@/components/sidebar/openreview-link";
 import { Button } from "@/components/ui/button";
 import {
@@ -248,6 +249,7 @@ function ReviewList({ forum, url }: { forum: OpenReviewForum; url: string }) {
 						)}
 					</summary>
 					<div className="flex flex-col gap-3 pb-3">
+						<OpenReviewChatButton forum={forum} thread={[note, ...replies]} />
 						<NoteText note={note} url={url} />
 						{replies.map((reply) => (
 							<div key={reply.id} className="border-l-2 pl-2">
@@ -357,6 +359,7 @@ export function OpenReviewPanel({
 								)}
 							</p>
 						)}
+						<OpenReviewChatButton forum={state.forum} />
 						<ReviewList forum={state.forum} url={url} />
 					</div>
 				) : (
