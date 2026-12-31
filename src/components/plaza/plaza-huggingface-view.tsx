@@ -27,6 +27,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { SiGithub } from "react-icons/si";
+import { OpenReviewIcon } from "@/components/icons/paper-service-icons";
 import { PaperTitle } from "@/components/paper/paper-title";
 import { SelectionSurface } from "@/components/selection/selection-surface";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -77,6 +78,7 @@ import { importPlazaPaper } from "@/lib/plaza/import";
 import { matchingImportedIds } from "@/lib/plaza/imported";
 import { runTranslate } from "@/lib/translate";
 import { openRemoteArxivPaper } from "@/lib/workspace/actions";
+import { type FeedReview, usePlazaFeedReviews } from "./plaza-feed-reviews";
 
 type FeedState =
 	| { status: "loading" | "error" }
@@ -130,6 +132,7 @@ export function PlazaHuggingFaceView({
 			filterAndSortHuggingFacePapers(papers ?? [], { sort, query, codeOnly }),
 		[papers, sort, query, codeOnly],
 	);
+	const reviews = usePlazaFeedReviews(visiblePapers, active);
 	const importedIds = useMemo(
 		() =>
 			new Set(
@@ -239,6 +242,7 @@ export function PlazaHuggingFaceView({
 
 	return (
 		<div className={cn("flex h-full min-h-0 flex-col", className)}>
+			{reviews.dialog}
 			<div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-(--hairline) border-b bg-(--surface-header) px-3 py-2 backdrop-blur-xl">
 				<SegmentedControl<HuggingFaceFeedMode>
 					size="xs"
@@ -368,6 +372,7 @@ export function PlazaHuggingFaceView({
 									<PaperCard
 										key={`${vaultPath ?? ""}:${paper.arxivId}`}
 										paper={paper}
+										review={reviews.forCard(paper)}
 										imported={importedIds.has(paper.arxivId)}
 										vaultPath={vaultPath}
 										lastFolder={
@@ -527,12 +532,14 @@ function ActionButton({
 }
 
 function PaperCard({
+	review,
 	paper,
 	imported,
 	vaultPath,
 	lastFolder,
 	rememberFolder,
 }: {
+	review: FeedReview;
 	paper: HuggingFacePaper;
 	imported: boolean;
 	vaultPath: string | null;
@@ -624,9 +631,9 @@ function PaperCard({
 	return (
 		<article className="group relative flex min-w-0 flex-col overflow-hidden rounded-(--radius-card) bg-card shadow-raised transition-[box-shadow] duration-(--motion-duration-fast) ease-(--motion-ease-out) hover:shadow-overlay motion-reduce:transition-none">
 			<PaperCover key={paper.thumbnail} thumbnail={paper.thumbnail}>
-				<div className="absolute inset-x-2.5 top-2.5 z-10 flex items-center justify-between gap-2">
+				<div className="@container/cover absolute inset-x-2.5 top-2.5 z-10 flex items-start justify-between gap-2">
 					{upvotes !== undefined ? (
-						<div className="flex shrink-0 items-center rounded-full bg-black/55 px-2.5 py-0.5 font-medium text-micro text-white/95 tabular-nums backdrop-blur-md">
+						<div className="mt-1.5 flex shrink-0 items-center rounded-full bg-black/55 @max-[17rem]/cover:mt-1 @max-[17rem]/cover:px-1.5 px-2.5 py-0.5 font-medium text-micro text-white/95 tabular-nums backdrop-blur-md">
 							<PaperMetric
 								label={t("plaza.huggingfacePage.metricCount", {
 									metric: t("plaza.huggingfacePage.sorts.upvotes"),
@@ -640,7 +647,7 @@ function PaperCard({
 					) : (
 						<span aria-hidden />
 					)}
-					<div className="flex shrink-0 items-center gap-1">
+					<div className="flex min-w-0 flex-wrap items-center justify-end gap-1 @max-[17rem]/cover:gap-0.5 @max-[17rem]/cover:[&>button]:size-6">
 						{projectPage && (
 							<ActionButton
 								label={t("plaza.huggingfacePage.projectPage")}
@@ -665,6 +672,14 @@ function PaperCard({
 								<SiGithub aria-hidden className="size-3.5" />
 							</ActionButton>
 						)}
+						<ActionButton
+							label={review.label}
+							aria-haspopup="dialog"
+							className={coverIconBtnClass}
+							onClick={review.open}
+						>
+							<OpenReviewIcon monochrome className="size-3.5" />
+						</ActionButton>
 						<ActionButton
 							label={t("plaza.huggingfacePage.openHuggingFace")}
 							className={coverIconBtnClass}
@@ -747,6 +762,7 @@ function PaperCard({
 				</div>
 			</PaperCover>
 			<div className="flex flex-1 flex-col gap-2.5 p-3.5">
+				{review.badge}
 				{(paper.organization || authors) && (
 					<p
 						className="line-clamp-2 text-muted-foreground text-xs leading-relaxed"
