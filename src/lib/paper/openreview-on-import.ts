@@ -1,6 +1,6 @@
 import { libraryStore } from "@/lib/paper/library-store";
 import {
-	canCheckOpenReview,
+	canCheckReviewOnImport,
 	checkPaperReviews,
 } from "@/lib/paper/openreview-backfill";
 import {
@@ -9,18 +9,6 @@ import {
 } from "@/lib/paper/openreview-preferences";
 import type { PaperMetadata } from "@/lib/paper/types";
 import { currentVaultSession } from "@/lib/vault/store";
-
-// arXiv, Zotero and local imports converge in the catalog. In particular,
-// a dropped PDF may get a new id and folder when recognition finishes.
-// Never query its filename while waiting for a real title.
-function eligible(paper: PaperMetadata, since: number) {
-	return (
-		Date.parse(paper.added_at) >= since &&
-		paper.status !== "failed" &&
-		paper.meta_source !== "local" &&
-		canCheckOpenReview(paper)
-	);
-}
 
 export function watchOpenReviewImports(vaultPath: string) {
 	let stop: (() => void) | undefined;
@@ -49,7 +37,7 @@ function watchCatalog(vaultPath: string) {
 		const since = Math.max(opened, enabled);
 		const targets = libraryStore.getState().papers.filter((paper) => {
 			const key = identity(paper);
-			if (seen.has(key) || !eligible(paper, since)) return false;
+			if (seen.has(key) || !canCheckReviewOnImport(paper, since)) return false;
 			seen.add(key);
 			return true;
 		});
