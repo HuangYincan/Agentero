@@ -1,4 +1,6 @@
+import type { TFunction } from "i18next";
 import type { OpenReviewKind, OpenReviewNote } from "@/generated/bindings";
+
 import { OPENREVIEW_CONTEXT_CHARS } from "@/lib/agent/selection-source-kind";
 
 const order: Record<OpenReviewKind, number> = {
@@ -6,19 +8,40 @@ const order: Record<OpenReviewKind, number> = {
 	review: 1,
 	metaReview: 2,
 	authorResponse: 3,
+	reviewerComment: 3,
 	comment: 3,
 };
 
-type ReviewThread = { note: OpenReviewNote; replies: OpenReviewNote[] };
+export type ReviewThread = {
+	note: OpenReviewNote;
+	replies: OpenReviewNote[];
+	reviewNumber?: number;
+};
 
-export const REVIEW_FIELDS = [
-	"rating",
-	"confidence",
-	"decision",
+export function openReviewSpeaker(
+	note: OpenReviewNote,
+	t: TFunction<"sidebar", "paperInfo.reviews">,
+	reviewNumber?: number,
+) {
+	if (note.kind === "authorResponse") return t("author");
+	if (note.kind === "review" || note.kind === "reviewerComment") {
+		const number = note.kind === "review" ? reviewNumber : note.reviewerNumber;
+		return number ? t("reviewer", { number }) : t("reviewerComment");
+	}
+	return t(note.kind);
+}
+
+export const REVIEW_BODY_FIELDS = [
 	"summary",
 	"strengths",
 	"weaknesses",
 	"questions",
+] as const;
+export const REVIEW_FIELDS = [
+	"rating",
+	"confidence",
+	"decision",
+	...REVIEW_BODY_FIELDS,
 ] as const;
 
 /** Keep short replies intact. Measure the final format, including source links
@@ -67,7 +90,9 @@ export function openReviewThreads(notes: OpenReviewNote[]): ReviewThread[] {
 		const seen = new Set<string>();
 		while (
 			root.replyTo &&
-			(root.kind === "comment" || root.kind === "authorResponse")
+			(root.kind === "comment" ||
+				root.kind === "authorResponse" ||
+				root.kind === "reviewerComment")
 		) {
 			seen.add(root.id);
 			const parent = byId.get(root.replyTo);
@@ -81,9 +106,16 @@ export function openReviewThreads(notes: OpenReviewNote[]): ReviewThread[] {
 		if (note !== root) thread.replies.push(note);
 		threads.set(root.id, thread);
 	}
-	return [...threads.values()].sort(
-		(a, b) => order[a.note.kind] - order[b.note.kind],
-	);
+	// A reply can precede its review. Number only the roots, in publication order.
+	let number = 0;
+	return notes
+		.flatMap((note) => {
+			const thread = threads.get(note.id);
+			if (!thread) return [];
+			if (note.kind === "review") thread.reviewNumber = ++number;
+			return [thread];
+		})
+		.sort((a, b) => order[a.note.kind] - order[b.note.kind]);
 }
 
 /** Only shorten a score followed by its textual definition. Keep other
