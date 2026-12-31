@@ -9,6 +9,7 @@ import {
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { OpenReviewChatButton } from "@/components/sidebar/openreview-chat";
+import { OpenReviewGuide } from "@/components/sidebar/openreview-guide";
 import { openReviewInSidebar } from "@/components/sidebar/openreview-link";
 import { useOpenReviewTask } from "@/components/sidebar/use-openreview-task";
 import { Button } from "@/components/ui/button";
@@ -145,7 +146,8 @@ function ThreadContent({
 }) {
 	const { url } = forum;
 	const { t } = useTranslation("sidebar", { keyPrefix: "paperInfo.reviews" });
-	const { task, run, stop } = useOpenReviewTask<Map<string, string>>();
+	const { task, run, stop } =
+		useOpenReviewTask<Map<string, string>>("translate");
 	const [original, setOriginal] = useState(false);
 	const [done, setDone] = useState(0);
 	const passages = reviewPassages([note, ...replies]);
@@ -329,9 +331,7 @@ export function OpenReviewPanel({
 			<div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
 				{status === "ready" ? (
 					<>
-						{state.forum.notes.length > 0 && (
-							<OpenReviewChatButton forum={state.forum} />
-						)}
+						<OpenReviewGuide forum={state.forum} />
 						<ReviewList forum={state.forum} />
 					</>
 				) : (
