@@ -27,7 +27,10 @@ import { useTranslation } from "react-i18next";
 import { SiZotero } from "react-icons/si";
 import { useStore } from "zustand";
 import { PaperGraph } from "@/components/graph/paper-graph";
-import { AlphaXivIcon } from "@/components/icons/paper-service-icons";
+import {
+	AlphaXivIcon,
+	OpenReviewIcon,
+} from "@/components/icons/paper-service-icons";
 import { useCellCopy } from "@/components/library/hooks/use-cell-copy";
 import { useLibraryCardDrag } from "@/components/library/hooks/use-library-card-drag";
 import { useLibraryHeatmap } from "@/components/library/hooks/use-library-heatmap";
@@ -1453,6 +1456,20 @@ export function PapersLibrary({
 							<RefreshCw className="size-3.5" />
 							{t("papersLibrary.syncZoteroExisting")}
 						</ContextMenuItem>
+						<ContextMenuItem
+							disabled={!scopedPapers.length}
+							onSelect={() =>
+								reviews.check(
+									filtering || readingFilter !== "all"
+										? rows.map((row) => row.paper)
+										: scopedPapers,
+									false,
+								)
+							}
+						>
+							<OpenReviewIcon monochrome className="size-3.5" />
+							{t("openReviewDiscovery.query")}
+						</ContextMenuItem>
 						{reviews.showFilters && (
 							<ContextMenuItem onSelect={reviews.showFilters}>
 								<ListFilter aria-hidden className="size-3.5" />
@@ -1952,6 +1969,7 @@ export function PapersLibrary({
 					selectedKeys={selectedKeys}
 					onOpenPaper={openPaperFromRow}
 					onOpenReview={reviews.open}
+					onCheckReviews={(papers) => reviews.check(papers, true)}
 					onRefreshMetadata={handleRefreshPaperMetadata}
 					onCopyCitation={
 						vaultPath && isTauri()
@@ -1985,6 +2003,7 @@ export function PapersLibrary({
 				</LibraryRowMenu>
 			)}
 			{active && reviews.dialog}
+			{active && reviews.confirmation}
 			{active && reviews.filters}
 			{active && folderDraft && folderDraft.vaultPath === vaultPath ? (
 				<LibraryFolderNameDialog
