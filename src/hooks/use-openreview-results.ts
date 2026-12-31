@@ -1,17 +1,11 @@
-import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { commands, type OpenReviewResult } from "@/generated/bindings";
-import i18n from "@/i18n";
-import {
-	type ReviewProblem,
-	type ReviewSummary,
-	summarizeForum,
+import { useEffect, useEffectEvent, useState } from "react";
+import type { OpenReviewResult } from "@/generated/bindings";
+import type {
+	ReviewProblem,
+	ReviewSummary,
 } from "@/lib/paper/openreview-discovery";
-import { publishPaperReviews } from "@/lib/paper/openreview-index";
-import { reviewFailure, reviewReadTarget } from "@/lib/paper/openreview-lookup";
+import { checkReviewResults } from "@/lib/paper/openreview-reader";
 import type { PaperMetadata } from "@/lib/paper/types";
-import { callCommand } from "@/lib/platform/ipc";
-import { notifyError } from "@/lib/platform/notify";
-import { currentVaultSession } from "@/lib/vault/store";
 
 export const REVIEW_PAGE_SIZE = 8;
 type CheckError = { url: string; reason: ReviewProblem };
@@ -26,7 +20,9 @@ export function useOpenReviewResults(
 	const [summaries, setSummaries] = useState(
 		() => new Map<string, (ReviewSummary & { title?: string | null }) | null>(),
 	);
-	const previews = useRef(new Map<string, OpenReviewResult>());
+	const [previews, setPreviews] = useState(
+		() => new Map<string, OpenReviewResult>(),
+	);
 	const [paused, setPaused] = useState(false);
 	const [error, setError] = useState<CheckError | null>(null);
 	const [pending, setPending] = useState<string | null>(null);
@@ -36,13 +32,16 @@ export function useOpenReviewResults(
 		result?: OpenReviewResult,
 		problem?: ReviewProblem,
 	) {
-		previews.current.delete(url);
-		if (result && !result.cachePath) {
-			previews.current.set(url, result);
-			const first = previews.current.keys().next().value;
-			if (first && previews.current.size > REVIEW_PAGE_SIZE)
-				previews.current.delete(first);
-		}
+		setPreviews((prev) => {
+			const next = new Map(prev);
+			next.delete(url);
+			if (result && !result.cachePath) {
+				next.set(url, result);
+				const first = next.keys().next().value;
+				if (first && next.size > REVIEW_PAGE_SIZE) next.delete(first);
+			}
+			return next;
+		});
 		setSummaries((prev) => {
 			const next = new Map(prev);
 			if (summary) next.set(url, { ...summary, title: result?.forum.title });
@@ -62,56 +61,22 @@ export function useOpenReviewResults(
 	const record = useEffectEvent(remember);
 	useEffect(() => {
 		if (!active || paused) return;
-		const session = currentVaultSession();
-		const vaultPath = session.vaultPath;
-		let cancelled = false;
-		const stale = () => cancelled || !session.isActive();
-		async function check() {
-			// Avoid starting duplicate work on a Strict Mode remount.
-			await Promise.resolve();
-			for (const url of urls) {
-				if (stale()) return;
-				if (checked(url)) continue;
-				const paper = owner(url);
-				const target = reviewReadTarget(vaultPath, paper);
-				setPending(url);
-				try {
-					const snapshot = await callCommand(() =>
-						commands.paperOpenreviewReviews(url, "open", target),
-					);
-					if (stale()) return;
-					const summary = summarizeForum(snapshot.forum);
-					if (vaultPath && paper)
-						publishPaperReviews(vaultPath, paper, {
-							summary,
-							persisted: !!snapshot.cachePath,
-						});
-					record(url, summary, snapshot);
-				} catch (e) {
-					if (stale()) return;
-					const reason = reviewFailure(e);
-					if (vaultPath && paper)
-						publishPaperReviews(vaultPath, paper, { problem: reason });
-					record(url, undefined, undefined, reason);
-					if (reason === "notPublic") continue;
-					if (reason === "failed")
-						notifyError(i18n.t("sidebar:openReviewDiscovery.checkFailed"));
-					break;
-				}
-			}
-			if (!stale()) setPending(null);
-		}
-		void check();
-		return () => {
-			cancelled = true;
-		};
+		const controller = new AbortController();
+		void checkReviewResults(urls, {
+			signal: controller.signal,
+			checked: (url) => checked(url),
+			owner: (url) => owner(url),
+			record: (...args) => record(...args),
+			pending: setPending,
+		});
+		return () => controller.abort();
 	}, [urls, active, paused]);
 	return {
 		summaries,
 		paused,
 		error,
 		pending: active && !paused ? pending : null,
-		preview: (url: string) => previews.current.get(url),
+		preview: (url: string) => previews.get(url),
 		remember,
 		pause: () => setPaused(true),
 		resume: () => {

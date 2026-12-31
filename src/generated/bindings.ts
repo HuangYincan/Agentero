@@ -5995,6 +5995,8 @@ export type LookupImportBatchArgs_Deserialize = {
 	taskId?: string | null,
 	/**  Max concurrent imports; 0 or 1 means sequential. */
 	concurrency?: number | null,
+	/**  The Plaza importer accepts only public submission fields. */
+	publicOpenReview?: boolean,
 };
 
 export type LookupImportBatchArgs_Serialize = {
@@ -6005,6 +6007,8 @@ export type LookupImportBatchArgs_Serialize = {
 	taskId: string | null,
 	/**  Max concurrent imports; 0 or 1 means sequential. */
 	concurrency: number | null,
+	/**  The Plaza importer accepts only public submission fields. */
+	publicOpenReview: boolean,
 };
 
 export type LookupImportBatchResult = LookupImportBatchResult_Serialize | LookupImportBatchResult_Deserialize;

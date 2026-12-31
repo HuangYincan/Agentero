@@ -835,6 +835,8 @@
 		"empty": "No public reviews",
 		"unchecked": "Not checked",
 		"candidates": "To confirm",
+		"oral": "Oral",
+		"spotlight": "Spotlight",
 		"accepted": "Accepted",
 		"rejected": "Rejected",
 		"withdrawn": "Withdrawn",
