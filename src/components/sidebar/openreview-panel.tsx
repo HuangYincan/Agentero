@@ -359,7 +359,9 @@ export function OpenReviewPanel({
 								)}
 							</p>
 						)}
-						<OpenReviewChatButton forum={state.forum} />
+						{state.forum.notes.length > 0 && (
+							<OpenReviewChatButton forum={state.forum} />
+						)}
 						<ReviewList forum={state.forum} url={url} />
 					</div>
 				) : (
