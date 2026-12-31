@@ -12,6 +12,16 @@ type ReviewThread = { note: OpenReviewNote; replies: OpenReviewNote[] };
 
 /** Keep the original discussion order under each review. General responses
  * and replies with no visible parent stay separate from the reviewers. */
+export const REVIEW_FIELDS = [
+	"rating",
+	"confidence",
+	"decision",
+	"summary",
+	"strengths",
+	"weaknesses",
+	"questions",
+] as const;
+
 export function openReviewThreads(notes: OpenReviewNote[]): ReviewThread[] {
 	const byId = new Map(notes.map((note) => [note.id, note]));
 	const threads = new Map<string, ReviewThread>();
