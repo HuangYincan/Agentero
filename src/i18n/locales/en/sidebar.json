@@ -850,6 +850,10 @@
 		"importForum": "Import paper",
 		"sourceLabel": "OpenReview submission",
 		"reviewDialog": "OpenReview reviews",
+		"checking": "Checking reviews ({{current}}/{{total}})",
+		"checkedCount": "{{checked}} of {{total}} checked",
+		"checkFailed": "Could not retrieve reviews for this submission.",
+		"openBlocked": "Open affected discussion",
 		"noPublic": "No public discussion available",
 		"blocked": "Sign-in or verification required",
 		"failed": "Check failed"

@@ -811,6 +811,10 @@
 		"importForum": "导入论文",
 		"sourceLabel": "OpenReview 投稿",
 		"reviewDialog": "OpenReview 评审",
+		"checking": "正在查询评审 ({{current}}/{{total}})",
+		"checkedCount": "已查 {{checked}} / {{total}} 篇",
+		"checkFailed": "暂时无法获取这篇投稿的评审。",
+		"openBlocked": "打开待验证的讨论",
 		"noPublic": "暂无公开讨论",
 		"blocked": "需登录或验证",
 		"failed": "查询失败"
