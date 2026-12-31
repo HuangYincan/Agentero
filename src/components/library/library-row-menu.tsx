@@ -132,7 +132,7 @@ export type LibraryRowMenuProps = {
 	selectedKeys: ReadonlySet<string>;
 	onOpenPaper: (paper: PaperMetadata) => void;
 	onOpenReview?: (paper: PaperMetadata) => void;
-	onCheckReviews?: (papers: PaperMetadata[]) => void;
+	onCheckReviews?: () => void;
 	onRefreshMetadata?: (paper: PaperMetadata) => void;
 	onReanalyzeLayout?: (papers: PaperLibraryRow[]) => void;
 	/** Batch actions shared with the floating selection bar. */
@@ -294,6 +294,15 @@ export function LibraryPaperMenuItems({
 		selectedKeys.size > 1 && selectedKeys.has(key)
 			? rows.filter(({ paper }) => selectedKeys.has(paperSelectionKey(paper)))
 			: [];
+	// The library resolves folder descendants and deduplicates them on demand.
+	// Other actions here still need an all-paper selection.
+	const checkSelection =
+		canEditMeta && onCheckReviews && selectedRows.length > 0 ? (
+			<Item onSelect={onCheckReviews}>
+				<OpenReviewIcon monochrome className="size-3.5" />
+				{t("openReviewDiscovery.query")}
+			</Item>
+		) : null;
 	// Last-used quick-copy format first (the submenu's default).
 	const quickCopyFormats = quickCopyOrder(loadPaperExportPrefs());
 	if (selectedRows.length > 1 && selectedRows.length === selectedKeys.size) {
@@ -326,12 +335,7 @@ export function LibraryPaperMenuItems({
 						{t("papersLibrary.move.action")}
 					</Item>
 				) : null}
-				{canEditMeta && onCheckReviews && (
-					<Item onSelect={() => onCheckReviews(selectedPapers)}>
-						<OpenReviewIcon monochrome className="size-3.5" />
-						{t("openReviewDiscovery.query")}
-					</Item>
-				)}
+				{checkSelection}
 				{canEditMeta && onReanalyzeLayout && reanalyzable.length > 0 ? (
 					<Item onSelect={() => onReanalyzeLayout(reanalyzable)}>
 						<ScanText className="size-3.5" />
@@ -387,6 +391,7 @@ export function LibraryPaperMenuItems({
 					{t("papersLibrary.rowEditMeta")}
 				</Item>
 			) : null}
+			{checkSelection}
 			{canEditMeta && onOpenReview && (forum || !p.openreview_url?.trim()) ? (
 				<Item onSelect={() => onOpenReview(p)}>
 					<OpenReviewIcon monochrome className="size-3.5" />

@@ -4,16 +4,13 @@ import { openReviewSourceHref } from "@/lib/paper/external-links";
 import {
 	type ReviewCandidate,
 	type ReviewHints,
-	rankCandidates,
-	sameReviewTitle,
 	uniqueReviewCandidate,
 } from "@/lib/paper/openreview-discovery";
+import type { ReviewQuery } from "@/lib/paper/openreview-lookup";
 import {
-	type ReviewQuery,
-	reviewFailure,
-	searchOpenReview,
-} from "@/lib/paper/openreview-lookup";
-
+	reviewSearchError,
+	searchReviewPage,
+} from "@/lib/paper/openreview-search";
 import { notifyError } from "@/lib/platform/notify";
 
 export function useReviewSearch(
@@ -80,46 +77,20 @@ export function useReviewSearch(
 					query: exactTitle ? { ...query, term: exactTitle } : query,
 					exact: !!exactTitle,
 				};
-			const page = await searchOpenReview(submitted.current.query, offset);
-			if (id !== generation.current) return;
-			const combined =
-				offset || exactTitle
-					? [...(items ?? []), ...page.candidates]
-					: page.candidates;
-			const unique = [
-				...new Map(combined.map((item) => [item.url, item])).values(),
-			];
-			// The index also returns papers that merely cite the quoted title.
-			// Leave free-form searches and their pagination unrestricted.
-			const exact = submitted.current.exact && hints;
-			const matches = exact
-				? unique.filter((item) => sameReviewTitle(exact.title, item.title))
-				: [];
-			setItems(
-				hints
-					? rankCandidates(
-							hints,
-							matches.length ? matches : unique,
-							!!exact && !matches.length,
-						)
-					: unique,
+			const page = await searchReviewPage(
+				submitted.current,
+				offset,
+				items,
+				hints,
 			);
-			setNext(page.nextOffset);
-			if (exactTitle && hints && page.nextOffset === null) {
-				const match = uniqueReviewCandidate(hints, unique);
-				if (match && page.candidates.some((item) => item.url === match.url))
-					onMatch?.(match);
-			}
+			if (id !== generation.current) return;
+			setItems(page.items);
+			setNext(page.next);
+			if (page.match) onMatch?.(page.match);
 		} catch (e) {
 			if (id !== generation.current) return;
 			if (exactTitle) setItems(initial);
-			const reason = reviewFailure(e);
-			const message =
-				reason === "rateLimited"
-					? "batchRateLimited"
-					: reason === "accessRequired" || reason === "verification"
-						? "batchAccess"
-						: "searchFailed";
+			const message = reviewSearchError(e);
 			setError(message);
 			notifyError(t(message));
 		} finally {

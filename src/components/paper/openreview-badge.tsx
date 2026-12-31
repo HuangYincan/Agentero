@@ -45,13 +45,11 @@ export function OpenReviewBadge({
 					.toLowerCase()
 			: null;
 	const result =
-		distinction === "oral"
-			? "Oral"
-			: distinction === "spotlight"
-				? "Spotlight"
-				: outcome === "unknown" || outcome === "other"
-					? null
-					: t(outcome);
+		distinction === "oral" || distinction === "spotlight"
+			? t(distinction)
+			: outcome === "unknown" || outcome === "other"
+				? null
+				: t(outcome);
 	const find = !url && !count && !problem;
 	const label = find
 		? status
