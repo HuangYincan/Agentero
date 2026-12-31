@@ -52,6 +52,10 @@ import {
 	paperIsInLibraryFolder,
 	papersUnderLibraryFolders,
 } from "@/components/library/library-folders";
+import {
+	LibraryReviews,
+	useLibraryReviews,
+} from "@/components/library/library-openreview";
 import { LibraryPaperRow } from "@/components/library/library-paper-row";
 import { LibraryPdfDropSurface } from "@/components/library/library-pdf-drop-surface";
 import { LibraryRowMenu } from "@/components/library/library-row-menu";
@@ -547,6 +551,7 @@ export function PapersLibrary({
 	const normalizedQuery = (inputValue ?? "").trim().toLocaleLowerCase();
 	const tagFilterSet = useMemo(() => new Set(tagFilter), [tagFilter]);
 	const tagFilterActive = tagFilterSet.size > 0;
+	const reviews = useLibraryReviews(vaultPath, scopedPapers);
 	const filtering = normalizedQuery.length > 0 || tagFilterActive;
 	const folders = useMemo(
 		() =>
@@ -1916,6 +1921,7 @@ export function PapersLibrary({
 					canEditMeta={canEditMeta}
 					selectedKeys={selectedKeys}
 					onOpenPaper={openPaperFromRow}
+					onOpenReview={reviews.open}
 					onRefreshMetadata={handleRefreshPaperMetadata}
 					onCopyCitation={
 						vaultPath && isTauri()
@@ -1942,10 +1948,13 @@ export function PapersLibrary({
 					t={t}
 				>
 					<div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-						{body}
+						<LibraryReviews.Provider value={reviews.context}>
+							{body}
+						</LibraryReviews.Provider>
 					</div>
 				</LibraryRowMenu>
 			)}
+			{active && reviews.dialog}
 			{active && folderDraft && folderDraft.vaultPath === vaultPath ? (
 				<LibraryFolderNameDialog
 					draft={folderDraft}
