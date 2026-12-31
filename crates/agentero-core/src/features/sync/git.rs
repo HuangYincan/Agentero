@@ -46,7 +46,6 @@ const EXCLUDE_LINES: &[&str] = &[
     ".DS_Store",
     "*.tmp",
     "node_modules/",
-    "/papers/*/**/openreview/reviews.json",
 ];
 
 const SYNC_IGNORE_START: &str = "# agentero-sync-start";
@@ -819,18 +818,19 @@ impl Git {
         if additions.stdout.is_empty() {
             return Ok(());
         }
-        // Device-local caches stay excluded even if all asset categories
-        // are enabled. Only category rules need a full paper inventory.
-        let roots = if scope.has_exclusions() {
-            let listed = checked(
-                self.run(["ls-files", "-z", "--", "papers/"], LOCAL_TIMEOUT)
-                    .await?,
-                "git ls-files",
-            )?;
-            scope::paper_roots(listed_paths(&listed.stdout))
-        } else {
-            Default::default()
-        };
+        // A recursive ignore glob would also hide user attachments. Resolve
+        // the paper root even with all asset categories enabled.
+        let roots =
+            if scope.has_exclusions() || scope::has_review_cache(listed_paths(&additions.stdout)) {
+                let listed = checked(
+                    self.run(["ls-files", "-z", "--", "papers/"], LOCAL_TIMEOUT)
+                        .await?,
+                    "git ls-files",
+                )?;
+                scope::paper_roots(listed_paths(&listed.stdout))
+            } else {
+                Default::default()
+            };
         let excluded =
             listed_paths(&additions.stdout).filter(|rel| scope::excluded(scope, rel, &roots));
         let mut entries = Vec::new();
