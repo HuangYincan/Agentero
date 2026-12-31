@@ -6375,7 +6375,7 @@ export type OpenReviewForum_Serialize = {
 	notes: OpenReviewNote_Serialize[],
 };
 
-export type OpenReviewKind = "review" | "metaReview" | "decision" | "authorResponse" | "comment";
+export type OpenReviewKind = "review" | "metaReview" | "decision" | "authorResponse" | "reviewerComment" | "comment";
 
 export type OpenReviewNote = OpenReviewNote_Serialize | OpenReviewNote_Deserialize;
 
@@ -6383,6 +6383,8 @@ export type OpenReviewNote_Deserialize = {
 	id: string,
 	replyTo?: string | null,
 	kind: OpenReviewKind,
+	/**  Local number of the matching public review. Never expose a signature. */
+	reviewerNumber?: number | null,
 	rating?: string | null,
 	confidence?: string | null,
 	decision?: string | null,
@@ -6397,6 +6399,8 @@ export type OpenReviewNote_Serialize = {
 	id: string,
 	replyTo: string | null,
 	kind: OpenReviewKind,
+	/**  Local number of the matching public review. Never expose a signature. */
+	reviewerNumber?: number,
 	rating: string | null,
 	confidence: string | null,
 	decision: string | null,
