@@ -10,6 +10,7 @@ import {
 } from "@/lib/agent/selection-source";
 import type { SelectionContext } from "@/lib/agent/selection-store";
 import { toVaultRelative } from "@/lib/core/path";
+import { openReviewDiscussionHref } from "@/lib/paper/external-links";
 import { notifyError } from "@/lib/platform/notify";
 import { joinVaultPath } from "@/lib/vault/path";
 import { currentVaultSession } from "@/lib/vault/store";
@@ -48,6 +49,12 @@ export async function navigateToSelection(
 		isActive() &&
 		(!tabId || tabId === store.getState().activeTabId);
 	try {
+		if (selection.surface === "openreview") {
+			const url = openReviewDiscussionHref(selection.sourceUrl);
+			if (!url) throw new Error("missing discussion");
+			openWebLink(url, event, "sidebar");
+			return;
+		}
 		const live = resolveSelectionRange(selection, store);
 		if (live) {
 			reveal(live);
