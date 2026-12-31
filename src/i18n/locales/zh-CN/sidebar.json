@@ -777,6 +777,8 @@
 		"empty": "无公开评审",
 		"unchecked": "尚未查询",
 		"candidates": "待确认",
+		"oral": "口头报告",
+		"spotlight": "亮点报告",
 		"accepted": "录用",
 		"rejected": "拒稿",
 		"withdrawn": "撤稿",
