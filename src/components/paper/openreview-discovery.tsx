@@ -7,7 +7,6 @@ import { OpenReviewPicker } from "@/components/paper/openreview-picker";
 import { PaperTitle } from "@/components/paper/paper-title";
 import {
 	OpenReviewPanel,
-	type ReviewListener,
 	useOpenReview,
 } from "@/components/sidebar/openreview-panel";
 import { Button } from "@/components/ui/button";
@@ -29,10 +28,13 @@ import {
 	sameReviewTitle,
 } from "@/lib/paper/openreview-discovery";
 import { publishPaperReviews } from "@/lib/paper/openreview-index";
+import type { ReviewListener } from "@/lib/paper/openreview-reader";
 import type { PaperMetadata } from "@/lib/paper/types";
 import type { ApiError } from "@/lib/platform/ipc";
 import { notifyError, notifySuccess } from "@/lib/platform/notify";
+import { supportsSidebarBrowser } from "@/lib/web-view/sidebar-browser-url";
 import { linkPaperToOpenReview } from "@/lib/workspace/papers/actions";
+import { canOpenSidebarTab } from "@/lib/workspace/sidebar-tabs";
 
 export type ReviewTarget = {
 	hints: ReviewHints;
@@ -62,14 +64,30 @@ export function OpenReviewDialog({
 	const { hints, paper } = target;
 	const returnFocus = useRef<HTMLButtonElement | null>(null);
 	const [choice, setChoice] = useState<ReviewCandidate | null>(null);
-	const url = target.url ?? choice?.url;
+	const url = target.url ?? choice?.url ?? null;
 	const [saving, setSaving] = useState(false);
 	const [error, setError] = useState<"paperChanged" | "linkError" | null>(null);
 	const [verified, setVerified] = useState<ReviewSummary>();
 	const close = () => {
 		if (!saving) onClose();
 	};
-	useOverlayRegistration("openreview-discovery", true, close);
+	// Keep the blocked request and its window-scoped verification listener
+	// above the modal. The browser needs the overlay gone to accept input.
+	const fromLibrary =
+		paper && (choice || paperForum(paper) === url) ? paper : null;
+	const { current, load } = useOpenReview(
+		url,
+		vaultPath,
+		fromLibrary,
+		target.preview,
+		(summary, snapshot, problem) => {
+			setVerified(summary);
+			if (url) onSummary?.(url, summary, snapshot, problem);
+		},
+	);
+	const [waiting, setWaiting] = useState<typeof current>(null);
+	const suspended = !!waiting && waiting === current;
+	useOverlayRegistration("openreview-discovery", !suspended, close);
 
 	async function confirm() {
 		if (
@@ -100,11 +118,9 @@ export function OpenReviewDialog({
 		}
 	}
 
-	const fromLibrary =
-		paper && (choice || paperForum(paper) === url) ? paper : null;
 	return (
 		<Dialog
-			open
+			open={!suspended}
 			onOpenChange={(open) => {
 				if (!open) close();
 			}}
@@ -136,7 +152,16 @@ export function OpenReviewDialog({
 							(event.defaultPrevented && event.target.closest("a[href]")))
 					) {
 						returnFocus.current = null;
-						close();
+						if (
+							(current?.status === "verification" ||
+								current?.status === "accessRequired") &&
+							!event.metaKey &&
+							!event.ctrlKey &&
+							supportsSidebarBrowser() &&
+							canOpenSidebarTab()
+						) {
+							setWaiting(current);
+						} else close();
 					}
 				}}
 			>
@@ -169,16 +194,10 @@ export function OpenReviewDialog({
 					<div className="flex h-[56vh] min-h-0 flex-col">
 						<ReviewPreview
 							key={url}
-							url={url}
-							paper={fromLibrary}
-							vaultPath={vaultPath}
+							current={current}
+							load={load}
 							choice={choice}
 							paperTitle={hints.title}
-							preview={target.preview}
-							onResult={(summary, snapshot, problem) => {
-								setVerified(summary);
-								onSummary?.(url, summary, snapshot, problem);
-							}}
 						/>
 					</div>
 				)}
@@ -234,30 +253,15 @@ export function OpenReviewDialog({
 }
 
 function ReviewPreview({
-	url,
-	vaultPath,
-	paper,
+	current,
+	load,
 	choice,
 	paperTitle,
-	preview,
-	onResult,
-}: {
-	url: string;
-	vaultPath: string | null;
-	paper: PaperMetadata | null;
+}: Pick<ReturnType<typeof useOpenReview>, "current" | "load"> & {
 	choice: ReviewCandidate | null;
 	paperTitle: string;
-	preview?: OpenReviewResult;
-	onResult: ReviewListener;
 }) {
 	const { t } = useTranslation("sidebar", { keyPrefix: "openReviewDiscovery" });
-	const { current, load } = useOpenReview(
-		url,
-		vaultPath,
-		paper,
-		preview,
-		onResult,
-	);
 	const started = useRef(false);
 	const start = useEffectEvent(() => {
 		if (!current) void load();

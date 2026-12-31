@@ -97,7 +97,11 @@ function Results({
 	const { t } = useTranslation("sidebar", { keyPrefix: "openReviewDiscovery" });
 	const [limit, setLimit] = useState(REVIEW_PAGE_SIZE);
 	const [filter, setFilter] = useState(NO_REVIEW_FILTER);
-	const [target, setTarget] = useState<ReviewTarget | null>(null);
+	const [target, setTarget] = useState<
+		(ReviewTarget & { instance: number }) | null
+	>(null);
+	// Never restore a suspended or revoked preview when the tab returns.
+	if (!active && target) setTarget(null);
 	const library = useLibraryStore((s) => s.papers);
 	const items = useMemo(
 		() => search.items?.slice(0, limit) ?? [],
@@ -139,12 +143,12 @@ function Results({
 	const remaining = (search.items?.length ?? 0) - items.length;
 	const blocked = items.find((item) => item.url === checks.error?.url);
 	function preview(item: ReviewCandidate) {
-		setTarget({
+		setTarget((prior) => ({
+			instance: (prior?.instance ?? 0) + 1,
 			url: item.url,
 			hints: { ...item, publication: item.venue },
 			paper: owners.get(item.url),
-			preview: checks.preview(item.url),
-		});
+		}));
 	}
 	return (
 		<>
@@ -286,7 +290,11 @@ function Results({
 			</div>
 			{target && active && (
 				<OpenReviewDialog
-					target={target}
+					key={target.instance}
+					target={{
+						...target,
+						preview: target.url ? checks.preview(target.url) : undefined,
+					}}
 					vaultPath={vault}
 					onClose={() => setTarget(null)}
 					onSummary={checks.remember}

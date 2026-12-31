@@ -140,6 +140,7 @@ export async function addPapersByIdentifiers(opts: {
 	texts: string[];
 	settings: AppSettings;
 	progressTaskId?: string;
+	publicOpenReview?: boolean;
 }): Promise<LookupBatchAddResult> {
 	if (!isTauri()) {
 		throw new Error(i18n.t("sidebar:lookup.desktopOnly"));
@@ -159,6 +160,7 @@ export async function addPapersByIdentifiers(opts: {
 				translatorBaseUrl: DEFAULT_TRANSLATOR_BASE_URL,
 				taskId: opts.progressTaskId ?? null,
 				concurrency: opts.settings.batchImportConcurrency ?? null,
+				...(opts.publicOpenReview ? { publicOpenReview: true } : {}),
 			}),
 		{ fallback: i18n.t("sidebar:lookup.fetchFailed") },
 	);

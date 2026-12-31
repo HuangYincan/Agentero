@@ -70,6 +70,8 @@ export function openMagicWand(): void {
 }
 
 export type LookupSubmitOptions = {
+	/** Explicit public forum import from the OpenReview preview. */
+	publicOpenReview?: boolean;
 	/** Vault-relative destination, e.g. `papers` or `papers/nlp`. Blank keeps the current tree selection. */
 	parentDir?: string;
 	/** Run after one input has finished importing (store refresh is debounced via paper:imported). */
@@ -213,6 +215,7 @@ async function enqueueLookupRun(
 		params: {
 			mode: inferLookupSource(input) === "skill" ? "skillLookup" : "lookup",
 			text: input,
+			...(opts.publicOpenReview ? { publicOpenReview: true } : {}),
 		},
 	}).catch((error) => {
 		if (expectTitleSearch && getVaultPath() === vaultPath)
@@ -279,6 +282,9 @@ export async function runLookupImportJob(
 		vaultRoot: vaultPath,
 		parentDir,
 		texts: [input],
+		publicOpenReview:
+			(ctx.params as { publicOpenReview?: boolean } | null)
+				?.publicOpenReview === true,
 		settings,
 		// The job id doubles as the Host progress + cooperative-cancel task id.
 		progressTaskId: ctx.jobId,
