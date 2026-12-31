@@ -44,6 +44,7 @@ const CATALOG = {
 			group: "general.sections.integrations",
 			labels: [
 				"general.openreviewAuth.label",
+				"general.openreviewImport.label",
 				"general.alphaxiv.label",
 				"general.alphaxiv.keyLabel",
 				"general.connector.label",
