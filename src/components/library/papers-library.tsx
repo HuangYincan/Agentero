@@ -1969,7 +1969,7 @@ export function PapersLibrary({
 					selectedKeys={selectedKeys}
 					onOpenPaper={openPaperFromRow}
 					onOpenReview={reviews.open}
-					onCheckReviews={(papers) => reviews.check(papers, true)}
+					onCheckReviews={() => reviews.check(collectActionPapers(), true)}
 					onRefreshMetadata={handleRefreshPaperMetadata}
 					onCopyCitation={
 						vaultPath && isTauri()
