@@ -11,7 +11,6 @@ import { openReviewInSidebar } from "@/components/sidebar/openreview-link";
 import { OpenReviewPosts } from "@/components/sidebar/openreview-thread";
 import { Button } from "@/components/ui/button";
 import {
-	commands,
 	events,
 	type OpenReviewAction,
 	type OpenReviewForum,
@@ -25,38 +24,14 @@ import {
 	shortOpenReviewScore,
 } from "@/lib/paper/openreview";
 import {
-	paperForum,
-	type ReviewProblem,
-	type ReviewSummary,
-	summarizeForum,
-} from "@/lib/paper/openreview-discovery";
-import { publishPaperReviews } from "@/lib/paper/openreview-index";
-import { reviewFailure, reviewReadTarget } from "@/lib/paper/openreview-lookup";
-import { callCommand } from "@/lib/platform/ipc";
+	indexReviewResult,
+	type ReviewListener,
+	type ReviewState,
+	readReview,
+} from "@/lib/paper/openreview-reader";
 import { notifyError } from "@/lib/platform/notify";
-import { isRemoteVaultHandle } from "@/lib/vault/remote/remote-vault";
 import { supportsSidebarBrowser } from "@/lib/web-view/sidebar-browser-url";
 import { revealFilePath } from "@/lib/workspace/file-path-actions";
-
-type ReviewState = { url: string; paperKey: string } & (
-	| { status: "loading" }
-	| {
-			verificationAtStart: number;
-			status: ReviewProblem;
-	  }
-	| ({
-			status: "ready";
-			revision: number;
-			refreshing?: boolean;
-			refreshError?: "failed" | "rateLimited";
-	  } & OpenReviewResult)
-);
-
-export type ReviewListener = (
-	summary?: ReviewSummary,
-	snapshot?: OpenReviewResult,
-	problem?: ReviewProblem,
-) => void;
 
 export function useOpenReview(
 	url: string | null,
@@ -109,26 +84,9 @@ export function useOpenReview(
 		);
 	}, [url, paperKey]);
 
-	const indexResult = useEffectEvent((result: ReviewState | null) => {
-		if (!result || result.status === "loading") return;
-		const libraryPaper =
-			vaultPath &&
-			meta &&
-			!isRemoteVaultHandle(vaultPath) &&
-			paperForum(meta) === result.url;
-		if (result.status !== "ready") {
-			if (libraryPaper)
-				publishPaperReviews(vaultPath, meta, { problem: result.status });
-			onResult?.(undefined, undefined, result.status);
-			return;
-		}
-		if (result.refreshing) return;
-		const { forum, cached, cachePath } = result;
-		const summary = summarizeForum(forum);
-		if (libraryPaper && !result.refreshError)
-			publishPaperReviews(vaultPath, meta, { summary, persisted: !!cachePath });
-		onResult?.(summary, { forum, cached, cachePath: cachePath ?? null });
-	});
+	const indexResult = useEffectEvent((result: ReviewState | null) =>
+		indexReviewResult(result, vaultPath, meta, onResult),
+	);
 	const reportFailure = useEffectEvent((state: ReviewState | null) => {
 		if (state?.status === "failed") notifyError(t("failed"));
 		if (state?.status === "ready" && state.refreshError) {
@@ -152,31 +110,15 @@ export function useOpenReview(
 			? { ...last, refreshing: true, refreshError: undefined }
 			: { url, paperKey, status: "loading" };
 		setState(pending);
-		let result: ReviewState;
-		try {
-			const snapshot = await callCommand(() =>
-				commands.paperOpenreviewReviews(
-					url,
-					action,
-					reviewReadTarget(vaultPath, meta),
-				),
-			);
-			result = {
-				url,
-				paperKey,
-				status: "ready",
-				revision: (last?.revision ?? 0) + 1,
-				...snapshot,
-			};
-		} catch (error) {
-			const status = reviewFailure(error);
-			// Keep the expanded discussion after network errors, but never
-			// keep using a snapshot after the server denies access.
-			result =
-				last && (status === "failed" || status === "rateLimited")
-					? { ...last, refreshError: status }
-					: { url, paperKey, status, verificationAtStart: verification };
-		}
+		const result = await readReview({
+			url,
+			paperKey,
+			vaultPath,
+			meta,
+			action,
+			verification,
+			last,
+		});
 		setState((previous) => (previous === pending ? result : previous));
 	}
 
