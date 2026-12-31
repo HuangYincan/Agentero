@@ -71,10 +71,11 @@ function pwcPaperId(request: PlazaImportRequest): string | null {
 	}
 }
 
-/** arXiv rows: reuse 魔棒 so `arxiv_id` and the LaTeX source come along. */
+/** Keep the lookup job, progress, destination and deduplication for both sources. */
 function importViaLookup(
 	request: PlazaImportRequest,
 	parentDir: string,
+	publicOpenReview = false,
 ): Promise<boolean> {
 	return new Promise<boolean>((resolve) => {
 		let settled = false;
@@ -87,6 +88,7 @@ function importViaLookup(
 		}
 		void lookupSubmit([request.url], {
 			parentDir,
+			...(publicOpenReview ? { publicOpenReview: true } : {}),
 			onComplete: (result) =>
 				settle(
 					result.imported.length > 0 ||
@@ -111,7 +113,7 @@ export async function importOpenReviewPaper(
 ) {
 	const url = openReviewSourceHref(forum);
 	if (!url || !matchesVault(getVaultPath(), vaultPath)) return false;
-	return importViaLookup({ id: url, url, title }, folder);
+	return importViaLookup({ id: url, url, title }, folder, true);
 }
 
 /** Everything else: read the row's papers.cool page, no Translator involved. */

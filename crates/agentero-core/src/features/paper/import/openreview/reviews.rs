@@ -319,15 +319,19 @@ fn not_public() -> AppError {
     )
 }
 
-fn parse(data: &Value, id: &str) -> Result<OpenReviewForum, AppError> {
-    let paper = data["notes"]
+fn public_submission<'a>(data: &'a Value, id: &str) -> Result<&'a Value, AppError> {
+    data["notes"]
         .as_array()
         .and_then(|notes| {
             notes
                 .iter()
                 .find(|n| n["id"] == id && n["forum"] == id && public(n, false))
         })
-        .ok_or_else(not_public)?;
+        .ok_or_else(not_public)
+}
+
+fn parse(data: &Value, id: &str) -> Result<OpenReviewForum, AppError> {
+    let paper = public_submission(data, id)?;
     let replies = paper["details"]["replies"]
         .as_array()
         .ok_or_else(unavailable)?;
@@ -488,12 +492,21 @@ fn check_access(
 }
 
 async fn download(id: &str, verify: bool) -> Result<OpenReviewForum, AppError> {
+    parse(&request_notes(id, verify, true).await?, id)
+}
+
+async fn request_notes(id: &str, verify: bool, include_replies: bool) -> Result<Value, AppError> {
     let endpoint = format!("{API_ORIGIN}/notes");
     let request = super::api_client()
         .map_err(|_| unavailable())?
         .get(&endpoint)
-        .query(&[("id", id), ("details", "replies")])
+        .query(&[("id", id)])
         .header(reqwest::header::ACCEPT, "application/json");
+    let request = if include_replies {
+        request.query(&[("details", "replies")])
+    } else {
+        request
+    };
     let response = match send_with_account(request.try_clone().ok_or_else(unavailable)?).await {
         Some(r) if !denied(&r) => r,
         _ => public_notes(request, &endpoint, verify).await?,
@@ -501,9 +514,7 @@ async fn download(id: &str, verify: bool) -> Result<OpenReviewForum, AppError> {
     match response.status() {
         StatusCode::NOT_FOUND | StatusCode::GONE => Err(not_public()),
         StatusCode::TOO_MANY_REQUESTS => Err(rate_limited()),
-        status if status.is_success() => {
-            parse(&response.json().await.map_err(|_| unavailable())?, id)
-        }
+        status if status.is_success() => response.json().await.map_err(|_| unavailable()),
         _ => Err(unavailable()),
     }
 }
