@@ -417,19 +417,19 @@ pub async fn fetch(
     .await;
     match (&result, preview) {
         (Ok(snapshot), Some(target)) => cache::preview::remember(target, &snapshot.forum),
-        (Err(error), _)
-            if matches!(
-                error.code(),
-                "openreview_not_public"
-                    | "openreview_access_required"
-                    | "openreview_verification_required"
-            ) =>
-        {
+        (Err(error), _) if invalidates_snapshot(error) => {
             cache::preview::forget(&format!("https://openreview.net/forum?id={id}"))
         }
         _ => {}
     }
     result
+}
+
+fn invalidates_snapshot(error: &AppError) -> bool {
+    matches!(
+        error.code(),
+        "openreview_not_public" | "openreview_access_required" | "openreview_verification_required"
+    )
 }
 
 async fn public_notes(

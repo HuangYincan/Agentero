@@ -272,12 +272,7 @@ pub(super) async fn load(
     let forum = match fetch.await {
         Ok(forum) => forum,
         Err(error) => {
-            if matches!(
-                error.code(),
-                "openreview_not_public"
-                    | "openreview_access_required"
-                    | "openreview_verification_required"
-            ) {
+            if super::invalidates_snapshot(&error) {
                 let _ = tokio::task::spawn_blocking(move || {
                     legacy::retire(&cache.id);
                     cache.with_file(false, |path| {
