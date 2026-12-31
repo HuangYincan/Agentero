@@ -1,6 +1,8 @@
 import {
+	ArrowLeft,
 	BookOpen,
 	Calendar,
+	ChevronDown,
 	ChevronRight,
 	ExternalLink,
 	FileCode2,
@@ -19,6 +21,7 @@ import {
 	type PointerEvent as ReactPointerEvent,
 	useEffect,
 	useId,
+	useLayoutEffect,
 	useRef,
 	useState,
 } from "react";
@@ -38,6 +41,10 @@ import {
 import { PaperTitle } from "@/components/paper/paper-title";
 import { MathText } from "@/components/shared/math-text";
 import { openReviewInSidebar } from "@/components/sidebar/openreview-link";
+import {
+	OpenReviewPanel,
+	useOpenReview,
+} from "@/components/sidebar/openreview-panel";
 import { Button } from "@/components/ui/button";
 import {
 	Collapsible,
@@ -79,7 +86,6 @@ import { copyTextToClipboard } from "@/lib/platform/clipboard";
 import { type TagColorId, tagSwatchStyle } from "@/lib/ui/tag-colors";
 import { isRemoteVaultHandle } from "@/lib/vault/remote/remote-vault";
 import { getVaultPath } from "@/lib/vault/store";
-
 import { supportsSidebarBrowser } from "@/lib/web-view/sidebar-browser-url";
 
 type PaperInfoPanelProps = {
@@ -148,11 +154,13 @@ function LinkChip({
 	label,
 	icon,
 	onOpenInSidebar,
+	trailing,
 }: {
 	href: string;
 	label: string;
 	icon: ReactNode;
 	onOpenInSidebar?: React.MouseEventHandler<HTMLAnchorElement>;
+	trailing?: ReactNode;
 }) {
 	const { t } = useTranslation("sidebar");
 	const Destination = onOpenInSidebar ? PanelRightOpen : ExternalLink;
@@ -160,12 +168,15 @@ function LinkChip({
 		onOpenInSidebar ? "paperInfo.openInSidebar" : "paperInfo.openInBrowser",
 		{ label },
 	);
-	return (
+	const link = (
 		<Button
 			asChild
 			variant="outline"
 			size="sm"
-			className="@container/paper-link min-w-0 px-1 text-caption"
+			className={cn(
+				"@container/paper-link min-w-0 px-1 text-caption",
+				trailing && "flex-1 rounded-r-none focus-visible:z-10",
+			)}
 		>
 			<a
 				href={href}
@@ -183,6 +194,13 @@ function LinkChip({
 				/>
 			</a>
 		</Button>
+	);
+	if (!trailing) return link;
+	return (
+		<div className="flex min-w-0 flex-[1_1_8.5rem]">
+			{link}
+			{trailing}
+		</div>
 	);
 }
 
@@ -559,6 +577,26 @@ export function PaperInfoPanel({
 	const codeRepoUrl = targets.codeRepoUrl;
 	const openreviewUrl = targets.openreviewUrl;
 	const forumUrl = openReviewSourceHref(openreviewUrl);
+	const reviews = useOpenReview(
+		forumUrl,
+		`${vaultPath ?? ""}\0${meta?.path || meta?.id || ""}`,
+	);
+	const showingReviews = open && !!reviews.current;
+	const infoBody = useRef<HTMLDivElement>(null);
+	const reviewButton = useRef<HTMLButtonElement>(null);
+	const scrollBeforeReviews = useRef(0);
+	const switchingViews = useRef(false);
+
+	// Keep keyboard focus and the source row in place when returning from a discussion.
+	useLayoutEffect(() => {
+		if (!switchingViews.current) return;
+		switchingViews.current = false;
+		if (!showingReviews && infoBody.current) {
+			infoBody.current.scrollTop = scrollBeforeReviews.current;
+		}
+		reviewButton.current?.focus({ preventScroll: true });
+	}, [showingReviews]);
+
 	const showPdf =
 		(!targets.arxivUrl && !targets.doiUrl) ||
 		(openreviewUrl && targets.pdfUrl !== targets.arxivUrl);
@@ -640,16 +678,18 @@ export function PaperInfoPanel({
 							)}
 							aria-hidden
 						/>
-						<span className="truncate">{t("paperInfo.info")}</span>
+						<span className="truncate">
+							{t(showingReviews ? "paperInfo.openreview" : "paperInfo.info")}
+						</span>
 					</CollapsibleTrigger>
-					{paperId ? (
+					{paperId && !showingReviews ? (
 						<button
 							type="button"
 							title={t("paperInfo.copyHint", { label: paperIdLabel })}
 							aria-label={t("paperInfo.copyHint", { label: paperIdLabel })}
 							onClick={() => void copyField(paperId, paperIdLabel)}
 							className={cn(
-								"min-w-0 max-w-[55%] shrink truncate px-1",
+								"max-w-[55%] min-w-0 shrink truncate px-1",
 								"text-caption text-muted-foreground tabular-nums transition-colors",
 								"hover:text-foreground",
 								"focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
@@ -658,6 +698,21 @@ export function PaperInfoPanel({
 							{paperId}
 						</button>
 					) : null}
+					{showingReviews && (
+						<Button
+							type="button"
+							size="xs"
+							variant="ghost"
+							ref={reviewButton}
+							onClick={() => {
+								switchingViews.current = true;
+								reviews.close();
+							}}
+						>
+							<ArrowLeft aria-hidden />
+							{t("paperInfo.reviews.back")}
+						</Button>
+					)}
 				</div>
 				{/* forceMount: keep body mounted so the outer height transition
 				    can clip it closed instead of unmounting on the first frame. */}
@@ -668,13 +723,19 @@ export function PaperInfoPanel({
 						!open && "pointer-events-none",
 					)}
 					aria-hidden={!open}
+					inert={!open}
 				>
-					{!meta ? (
+					{reviews.current ? (
+						<OpenReviewPanel state={reviews.current} load={reviews.load} />
+					) : !meta ? (
 						<p className="px-3 pb-3 text-muted-foreground text-xs leading-snug">
 							{t("paperInfo.selectPrompt")}
 						</p>
 					) : (
-						<div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-2 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+						<div
+							ref={infoBody}
+							className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-2 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+						>
 							<MetaRow icon={BookOpen} label={t("paperInfo.title")}>
 								<CopyValue
 									text={meta.title}
@@ -751,7 +812,14 @@ export function PaperInfoPanel({
 									}}
 								/>
 							</MetaRow>
-							<div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,6.5rem),1fr))] gap-1.5 px-3 pt-1.5 empty:hidden">
+							<div
+								className={cn(
+									"gap-1.5 px-3 pt-1.5 empty:hidden",
+									forumUrl
+										? "flex flex-wrap [&>a]:flex-[1_1_6.5rem]"
+										: "grid grid-cols-[repeat(auto-fit,minmax(min(100%,6.5rem),1fr))]",
+								)}
+							>
 								{targets.arxivUrl ? (
 									<LinkChip
 										href={targets.arxivUrl}
@@ -834,6 +902,27 @@ export function PaperInfoPanel({
 										}
 										label={t("paperInfo.openreview")}
 										icon={<OpenReviewIcon className="size-3.5 shrink-0" />}
+										trailing={
+											forumUrl && (
+												<Button
+													ref={reviewButton}
+													type="button"
+													variant="outline"
+													size="icon-sm"
+													className="-ml-px rounded-l-none"
+													title={t("paperInfo.reviews.show")}
+													aria-label={t("paperInfo.reviews.show")}
+													onClick={() => {
+														scrollBeforeReviews.current =
+															infoBody.current?.scrollTop ?? 0;
+														switchingViews.current = true;
+														void reviews.load();
+													}}
+												>
+													<ChevronDown aria-hidden />
+												</Button>
+											)
+										}
 									/>
 								) : null}
 							</div>
