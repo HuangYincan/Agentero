@@ -552,7 +552,9 @@ export function PapersLibrary({
 	const tagFilterSet = useMemo(() => new Set(tagFilter), [tagFilter]);
 	const tagFilterActive = tagFilterSet.size > 0;
 	const reviews = useLibraryReviews(vaultPath, scopedPapers);
-	const filtering = normalizedQuery.length > 0 || tagFilterActive;
+	const reviewMatch = reviews.active ? reviews.matches : null;
+	const filtering =
+		normalizedQuery.length > 0 || tagFilterActive || reviews.active;
 	const folders = useMemo(
 		() =>
 			tree && vaultPath && !filtering && onNavigateFolder
@@ -617,6 +619,8 @@ export function PapersLibrary({
 					readingFilter,
 			);
 		}
+		if (reviewMatch)
+			filtered = filtered.filter(({ paper }) => reviewMatch(paper));
 		if (showCards && !filtering) {
 			filtered = filtered.filter(({ paper }) =>
 				paperIsInLibraryFolder(paper.path, scopePath),
@@ -650,6 +654,7 @@ export function PapersLibrary({
 		return copy;
 	}, [
 		indexedRows,
+		reviewMatch,
 		normalizedQuery,
 		tagFilterSet,
 		readingFilter,
@@ -1448,6 +1453,12 @@ export function PapersLibrary({
 							<RefreshCw className="size-3.5" />
 							{t("papersLibrary.syncZoteroExisting")}
 						</ContextMenuItem>
+						{reviews.showFilters && (
+							<ContextMenuItem onSelect={reviews.showFilters}>
+								<ListFilter aria-hidden className="size-3.5" />
+								{t("openReviewDiscovery.filter")}
+							</ContextMenuItem>
+						)}
 					</>
 				) : null}
 			</>
@@ -1553,6 +1564,7 @@ export function PapersLibrary({
 						onInputChange={onSearchInputChange}
 						canSyncPublication={canSyncPublication}
 						onSyncPublication={handleSyncPublication}
+						onFilterReviews={reviews.showFilters}
 						canRefreshCitations={canSyncPublication}
 						onRefreshCitations={handleRefreshCitations}
 						easyScholarRanks={easyScholarRanks}
@@ -1824,6 +1836,7 @@ export function PapersLibrary({
 				onNavigateFolder={handleNavigateFolder}
 				drag={cardDrag}
 			>
+				{reviews.activeFilter}
 				{showCards && cardBackFields.hasAvailable ? (
 					<CardFieldsConfigurator fields={cardBackFields} />
 				) : null}
@@ -1857,8 +1870,16 @@ export function PapersLibrary({
 								type="button"
 								variant="ghost"
 								size="icon-sm"
-								aria-label={t("papersLibrary.filterTags")}
-								title={t("papersLibrary.filterTags")}
+								aria-label={t(
+									reviews.showFilters
+										? "openReviewDiscovery.filterPapers"
+										: "papersLibrary.filterTags",
+								)}
+								title={t(
+									reviews.showFilters
+										? "openReviewDiscovery.filterPapers"
+										: "papersLibrary.filterTags",
+								)}
 								className={
 									tagFilterActive
 										? "bg-accent text-accent-foreground"
@@ -1872,6 +1893,15 @@ export function PapersLibrary({
 							align="end"
 							className="max-h-64 overflow-y-auto"
 						>
+							{reviews.showFilters && (
+								<>
+									<DropdownMenuItem onSelect={reviews.showFilters}>
+										<ListFilter aria-hidden />
+										{t("openReviewDiscovery.filter")}
+									</DropdownMenuItem>
+									<DropdownMenuSeparator />
+								</>
+							)}
 							{availableTags.map((tag) => (
 								<DropdownMenuItem
 									key={tag.name}
@@ -1955,6 +1985,7 @@ export function PapersLibrary({
 				</LibraryRowMenu>
 			)}
 			{active && reviews.dialog}
+			{active && reviews.filters}
 			{active && folderDraft && folderDraft.vaultPath === vaultPath ? (
 				<LibraryFolderNameDialog
 					draft={folderDraft}
