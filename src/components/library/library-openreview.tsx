@@ -52,6 +52,7 @@ export function useLibraryReviews(
 	const [target, setTarget] = useState<{
 		vault: string;
 		paper: PaperMetadata;
+		instance: number;
 	} | null>(null);
 	const open = useCallback(
 		(paper: PaperMetadata) => {
@@ -60,7 +61,12 @@ export function useLibraryReviews(
 				setEditMetaDraft(paper);
 				return;
 			}
-			setTarget({ vault: local, paper });
+			// Reopening the same paper explicitly cancels any suspended preview.
+			setTarget((prior) => ({
+				vault: local,
+				paper,
+				instance: (prior?.instance ?? 0) + 1,
+			}));
 		},
 		[local, listings],
 	);
@@ -74,7 +80,7 @@ export function useLibraryReviews(
 		open,
 		dialog: target && matchesVault(local, target.vault) && listing && (
 			<OpenReviewDialog
-				key={target.paper.path}
+				key={target.instance}
 				target={{
 					paper: target.paper,
 					hints: target.paper,
