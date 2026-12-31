@@ -2,13 +2,16 @@ import {
 	ChevronRight,
 	ExternalLink,
 	FolderOpen,
+	Languages,
 	MessageSquare,
 	RefreshCw,
+	Square,
 } from "lucide-react";
 import { useEffect, useEffectEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { OpenReviewChatButton } from "@/components/sidebar/openreview-chat";
 import { openReviewInSidebar } from "@/components/sidebar/openreview-link";
+import { useOpenReviewTask } from "@/components/sidebar/use-openreview-task";
 import { Button } from "@/components/ui/button";
 import {
 	commands,
@@ -18,13 +21,19 @@ import {
 	type OpenReviewNote,
 	type OpenReviewResult,
 } from "@/generated/bindings";
+import { useSettings } from "@/hooks/use-app-stores";
 import { useTauriEvent } from "@/hooks/use-tauri-event";
 import type { PaperMetadata } from "@/lib/paper";
 import { openReviewPostHref } from "@/lib/paper/external-links";
 import {
 	openReviewThreads,
+	REVIEW_FIELDS,
 	shortOpenReviewScore,
 } from "@/lib/paper/openreview";
+import {
+	reviewPassages,
+	translateReviewPassages,
+} from "@/lib/paper/openreview-translation";
 import { type ApiError, callCommand } from "@/lib/platform/ipc";
 import { notifyError } from "@/lib/platform/notify";
 import { isRemoteVaultHandle } from "@/lib/vault/remote/remote-vault";
@@ -157,29 +166,32 @@ export function useOpenReview(
 	return { current, load, close: () => setState(null) };
 }
 
-function NoteText({ note, url }: { note: OpenReviewNote; url: string }) {
+function NoteText({
+	note,
+	url,
+	translations,
+}: {
+	note: OpenReviewNote;
+	url: string;
+	translations?: ReadonlyMap<string, string>;
+}) {
 	const { t } = useTranslation("sidebar", { keyPrefix: "paperInfo.reviews" });
+	const render = (value: string) => translations?.get(value) ?? value;
 	return (
 		<div className="flex select-text flex-col gap-2 text-xs leading-relaxed [overflow-wrap:anywhere]">
-			{(
-				[
-					"rating",
-					"confidence",
-					"decision",
-					"summary",
-					"strengths",
-					"weaknesses",
-					"questions",
-				] as const
-			).map((key) =>
+			{REVIEW_FIELDS.map((key) =>
 				note[key] ? (
 					<div key={key}>
 						<div className="font-medium text-muted-foreground">{t(key)}</div>
-						<p className="whitespace-pre-wrap">{note[key]}</p>
+						<p className="whitespace-pre-wrap">
+							{key === "rating" || key === "confidence" || key === "decision"
+								? note[key]
+								: render(note[key])}
+						</p>
 					</div>
 				) : null,
 			)}
-			{note.text && <p className="whitespace-pre-wrap">{note.text}</p>}
+			{note.text && <p className="whitespace-pre-wrap">{render(note.text)}</p>}
 			<a
 				className="inline-flex w-fit items-center gap-1 text-muted-foreground hover:text-foreground hover:underline"
 				href={openReviewPostHref(url, note.id)}
@@ -194,8 +206,96 @@ function NoteText({ note, url }: { note: OpenReviewNote; url: string }) {
 	);
 }
 
-function ReviewList({ forum, url }: { forum: OpenReviewForum; url: string }) {
+function ThreadContent({
+	note,
+	replies,
+	forum,
+}: {
+	note: OpenReviewNote;
+	replies: OpenReviewNote[];
+	forum: OpenReviewForum;
+}) {
+	const { url } = forum;
 	const { t } = useTranslation("sidebar", { keyPrefix: "paperInfo.reviews" });
+	const { task, run, stop } = useOpenReviewTask<Map<string, string>>();
+	const [original, setOriginal] = useState(false);
+	const [done, setDone] = useState(0);
+	const passages = reviewPassages([note, ...replies]);
+	const translations =
+		task.status === "ready" && !original ? task.result : undefined;
+	const label =
+		task.status === "running"
+			? t("stop")
+			: task.status === "failed"
+				? t("retry")
+				: task.status === "ready"
+					? t(original ? "showTranslation" : "showOriginal")
+					: t(replies.length ? "translateThread" : "translate");
+	return (
+		<div className="flex flex-col gap-3 pb-3">
+			<div className="flex flex-wrap items-center gap-1 text-caption text-muted-foreground">
+				{passages.length > 0 && (
+					<Button
+						type="button"
+						variant="outline"
+						size="xs"
+						title={task.status === "idle" ? t("translateHint") : label}
+						onClick={() => {
+							if (task.status === "running") return stop();
+							if (task.status === "ready") return setOriginal(!original);
+							setDone(0);
+							void run((signal) =>
+								translateReviewPassages(passages, signal, setDone),
+							);
+						}}
+					>
+						{task.status === "running" ? (
+							<Square aria-hidden />
+						) : (
+							<Languages
+								className="hidden @[13rem]/reviews:block"
+								aria-hidden
+							/>
+						)}
+						{label}
+					</Button>
+				)}
+				<OpenReviewChatButton forum={forum} thread={[note, ...replies]} />
+				{task.status === "running" && (
+					<span role="status">
+						{done}/{passages.length}
+					</span>
+				)}
+				{task.status === "failed" && (
+					<span role="alert" className="[overflow-wrap:anywhere]">
+						{task.message}
+					</span>
+				)}
+			</div>
+			<NoteText note={note} url={url} translations={translations} />
+			{replies.map((reply) => (
+				<div key={reply.id} className="border-l-2 pl-2">
+					<p className="mb-1 text-xs font-medium">{t(reply.kind)}</p>
+					<NoteText note={reply} url={url} translations={translations} />
+				</div>
+			))}
+		</div>
+	);
+}
+
+function ReviewList({ forum }: { forum: OpenReviewForum }) {
+	const { t, i18n } = useTranslation("sidebar", {
+		keyPrefix: "paperInfo.reviews",
+	});
+	const translate = useSettings((s) => s.translate);
+	const languageKey = [
+		translate.provider,
+		translate.provider === "agent" && translate.agentId,
+		translate.provider === "agent" && translate.modelId,
+		translate.sourceLang,
+		translate.targetLang,
+		i18n.language,
+	].join(":");
 	const threads = openReviewThreads(forum.notes);
 	let number = 0;
 	return (
@@ -248,16 +348,12 @@ function ReviewList({ forum, url }: { forum: OpenReviewForum; url: string }) {
 							</span>
 						)}
 					</summary>
-					<div className="flex flex-col gap-3 pb-3">
-						<OpenReviewChatButton forum={forum} thread={[note, ...replies]} />
-						<NoteText note={note} url={url} />
-						{replies.map((reply) => (
-							<div key={reply.id} className="border-l-2 pl-2">
-								<p className="mb-1 text-xs font-medium">{t(reply.kind)}</p>
-								<NoteText note={reply} url={url} />
-							</div>
-						))}
-					</div>
+					<ThreadContent
+						key={languageKey}
+						note={note}
+						replies={replies}
+						forum={forum}
+					/>
 				</details>
 			))}
 		</div>
@@ -362,7 +458,7 @@ export function OpenReviewPanel({
 						{state.forum.notes.length > 0 && (
 							<OpenReviewChatButton forum={state.forum} />
 						)}
-						<ReviewList forum={state.forum} url={url} />
+						<ReviewList forum={state.forum} />
 					</div>
 				) : (
 					<div className="flex flex-col items-start gap-2 py-2 text-xs text-muted-foreground">
