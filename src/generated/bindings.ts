@@ -362,8 +362,10 @@ export const commands = {
 	 */
 	paperRecaptureWebpage: (vaultPath: string, path: string, options?: InvokeOptions) => typedError<WebpageSnapshotResult, ErrorBody_Serialize>(__TAURI_INVOKE("paper_recapture_webpage", { vaultPath, path }, options)),
 	/** Read public notes. Only a local paper in this window's vault can own a cache. */
-	paperOpenreviewReviews: (forumUrl: string, action: OpenReviewAction, paper: PaperOpenBundleArgs | null, options?: InvokeOptions) => typedError<OpenReviewResult_Serialize, ErrorBody_Serialize>(__TAURI_INVOKE("paper_openreview_reviews", { forumUrl, action, paper }, options)),
+	paperOpenreviewReviews: (forumUrl: string, action: OpenReviewAction, paper: OpenReviewReadArgs_Deserialize | null, options?: InvokeOptions) => typedError<OpenReviewResult_Serialize, ErrorBody_Serialize>(__TAURI_INVOKE("paper_openreview_reviews", { forumUrl, action, paper }, options)),
 	paperOpenreviewSearch: (term: string, byAuthor: boolean, group: string, offset: number, options?: InvokeOptions) => typedError<OpenReviewSearchPage_Serialize, ErrorBody_Serialize>(__TAURI_INVOKE("paper_openreview_search", { term, byAuthor, group, offset }, options)),
+	paperOpenreviewLink: (vaultPath: string, choice: OpenReviewLink, options?: InvokeOptions) => typedError<PaperRecord_Serialize, ErrorBody_Serialize>(__TAURI_INVOKE("paper_openreview_link", { vaultPath, choice }, options)),
+	paperOpenreviewSummaries: (vaultPath: string, paths: string[], options?: InvokeOptions) => typedError<OpenReviewSummary_Serialize[], ErrorBody_Serialize>(__TAURI_INVOKE("paper_openreview_summaries", { vaultPath, paths }, options)),
 	/** Verify access to a PDF on the catalog entry the user chose to retry. */
 	paperVerifyOpenreviewPdf: (vaultPath: string, path: string, options?: InvokeOptions) => typedError<OpenReviewPdfVerification, ErrorBody_Serialize>(__TAURI_INVOKE("paper_verify_openreview_pdf", { vaultPath, path }, options)),
 	/**
@@ -6377,6 +6379,14 @@ export type OpenReviewForum_Serialize = {
 
 export type OpenReviewKind = "review" | "metaReview" | "decision" | "authorResponse" | "comment";
 
+export type OpenReviewLink = {
+	path: string,
+	paperId: string,
+	title: string,
+	addedAt: string,
+	forumUrl: string,
+};
+
 export type OpenReviewNote = OpenReviewNote_Serialize | OpenReviewNote_Deserialize;
 
 export type OpenReviewNote_Deserialize = {
@@ -6415,6 +6425,20 @@ export type OpenReviewPdfVerification = {
 	url: string,
 };
 
+export type OpenReviewReadArgs = OpenReviewReadArgs_Serialize | OpenReviewReadArgs_Deserialize;
+
+export type OpenReviewReadArgs_Deserialize = {
+	vaultPath: string,
+	/**  No file destination until an unowned submission is imported. */
+	path?: string | null,
+};
+
+export type OpenReviewReadArgs_Serialize = {
+	vaultPath: string,
+	/**  No file destination until an unowned submission is imported. */
+	path: string | null,
+};
+
 export type OpenReviewResult = OpenReviewResult_Serialize | OpenReviewResult_Deserialize;
 
 export type OpenReviewResult_Deserialize = {
@@ -6439,6 +6463,28 @@ export type OpenReviewSearchPage_Deserialize = {
 export type OpenReviewSearchPage_Serialize = {
 	candidates: OpenReviewCandidate_Serialize[],
 	nextOffset: number | null,
+};
+
+export type OpenReviewSummary = OpenReviewSummary_Serialize | OpenReviewSummary_Deserialize;
+
+export type OpenReviewSummary_Deserialize = {
+	path: string,
+	url: string,
+	fetchedAt: string,
+	venue?: string | null,
+	reviewCount: number,
+	ratings: string[],
+	decision?: string | null,
+};
+
+export type OpenReviewSummary_Serialize = {
+	path: string,
+	url: string,
+	fetchedAt: string,
+	venue: string | null,
+	reviewCount: number,
+	ratings: string[],
+	decision: string | null,
 };
 
 /**  The browser has new verification available. No cookie or paper IDs cross IPC. */

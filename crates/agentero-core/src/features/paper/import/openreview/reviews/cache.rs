@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, Mutex};
 
 mod legacy;
+pub(super) mod preview;
 
 const MAX_BYTES: u64 = 2 * 1024 * 1024;
 const CACHE_FILE: &str = "openreview/reviews.json";
@@ -24,27 +25,55 @@ pub(super) struct PaperCache {
     id: String,
 }
 
+pub(super) fn resolve(vault: &Path, rel: &str) -> Option<(String, PaperTarget)> {
+    let rel = rel.replace('\\', "/");
+    if !safe_relative_path(&rel) || !rel.starts_with("papers/") {
+        return None;
+    }
+    let (dir, _) = resolve_paper_dir(vault, &rel).ok()?;
+    // An in-vault collection link and its target are the same paper.
+    let dir = dir.canonicalize().ok()?;
+    let rel = dir.strip_prefix(vault).ok()?.to_str()?.replace('\\', "/");
+    if !rel.starts_with("papers/") {
+        return None;
+    }
+    Some((rel, PaperTarget::capture(&dir).ok()?))
+}
+
+pub(super) fn record_id(paper: &papers::PaperRecord) -> Option<String> {
+    // Mirror paperLinkTargets, including manually linked discussions and
+    // older records that only have an attachment URL.
+    [
+        paper.openreview_url.as_deref(),
+        paper.source_url.as_deref(),
+        paper.html_url.as_deref(),
+        paper.pdf_url.as_deref(),
+    ]
+    .into_iter()
+    .flatten()
+    .find_map(|link| {
+        let link = link.trim();
+        let mut url = url::Url::parse(link)
+            .or_else(|_| url::Url::parse(&format!("https://{link}")))
+            .ok()?;
+        if matches!(url.path(), "/attachment" | "/notes/edits/attachment") {
+            url.set_path("/forum");
+        }
+        super::forum_url(url.as_str()).map(|(id, _)| id)
+    })
+}
+
 impl PaperCache {
     pub(super) async fn capture(paper: Option<(PathBuf, String)>, id: &str) -> Option<Self> {
         let (vault, rel) = paper?;
         let id = id.to_owned();
         tokio::task::spawn_blocking(move || {
-            let rel = rel.replace('\\', "/");
-            if !safe_relative_path(&rel) || !rel.starts_with("papers/") {
-                return None;
-            }
             let vault = vault.canonicalize().ok()?;
-            let (dir, _) = resolve_paper_dir(&vault, &rel).ok()?;
-            // An in-vault collection link and its target are the same paper.
-            let dir = dir.canonicalize().ok()?;
-            let rel = dir.strip_prefix(&vault).ok()?.to_str()?.replace('\\', "/");
-            if !rel.starts_with("papers/") {
-                return None;
-            }
+            let (rel, target) = resolve(&vault, &rel)?;
             let cache = Self {
                 vault,
                 rel,
-                target: PaperTarget::capture(&dir).ok()?,
+                target,
                 id,
             };
             cache.linked().then_some(cache)
@@ -58,27 +87,7 @@ impl PaperCache {
         let Ok(Some(paper)) = papers::get_by_path(&self.vault, &self.rel) else {
             return false;
         };
-        // Mirror paperLinkTargets, including manually linked discussions and
-        // older records that only have an attachment URL.
-        [
-            paper.openreview_url,
-            paper.source_url,
-            paper.html_url,
-            paper.pdf_url,
-        ]
-        .into_iter()
-        .flatten()
-        .find_map(|link| {
-            let link = link.trim();
-            let mut url = url::Url::parse(link)
-                .or_else(|_| url::Url::parse(&format!("https://{link}")))
-                .ok()?;
-            if matches!(url.path(), "/attachment" | "/notes/edits/attachment") {
-                url.set_path("/forum");
-            }
-            super::forum_url(url.as_str()).map(|(id, _)| id)
-        })
-        .is_some_and(|id| id == self.id)
+        record_id(&paper).is_some_and(|id| id == self.id)
     }
 
     // Only hold the publication guard for the local read or commit. Recheck
@@ -88,16 +97,37 @@ impl PaperCache {
         if !self.linked() {
             return None;
         }
-        let path = self.target.dir().join(CACHE_FILE);
-        let dir = path.parent()?;
-        if create && fs::create_dir(dir).is_err_and(|e| e.kind() != ErrorKind::AlreadyExists) {
-            return None;
-        }
-        if !dir.symlink_metadata().ok()?.is_dir() || dir.canonicalize().ok()? != dir {
-            return None;
-        }
-        op(&path)
+        op(&file_for(&self.target, create)?)
     }
+}
+
+fn file_for(target: &PaperTarget, create: bool) -> Option<PathBuf> {
+    let path = target.dir().join(CACHE_FILE);
+    let dir = path.parent()?;
+    if create && fs::create_dir(dir).is_err_and(|e| e.kind() != ErrorKind::AlreadyExists) {
+        return None;
+    }
+    if !valid_dir(dir) {
+        return None;
+    }
+    Some(path)
+}
+
+fn valid_dir(dir: &Path) -> bool {
+    dir.symlink_metadata().is_ok_and(|m| m.is_dir()) && dir.canonicalize().is_ok_and(|p| p == dir)
+}
+
+// The list is read-only. Do not create directories, migrate files or start a
+// network request merely because a library or a folder became visible.
+pub(super) fn cached_for_list(vault: &Path, path: &str) -> Option<OpenReviewForum> {
+    let (rel, target) = resolve(vault, path)?;
+    let _guard = target.begin(None).ok()?;
+    let file = target.dir().join(CACHE_FILE);
+    if !valid_dir(file.parent()?) {
+        return None;
+    }
+    let paper = papers::get_by_path(vault, &rel).ok()??;
+    read(&file, &record_id(&paper)?)
 }
 
 // If a previously cached file cannot be removed, an empty tombstone blocks
