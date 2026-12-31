@@ -779,7 +779,6 @@
 	},
 	"paperInfo": {
 		"info": "Info",
-
 		"resize": "Resize info panel",
 		"selectPrompt": "Select a paper to see metadata.",
 		"title": "Title",
@@ -811,7 +810,6 @@
 		"modelscopeInterpretation": "ModelScope explainer",
 		"codeRepo": "GitHub",
 		"huggingface": "Hugging Face",
-
 		"openInBrowser": "View {{label}} in your browser",
 		"openInSidebar": "View {{label}} in the right sidebar",
 		"openreview": "OpenReview",
@@ -848,7 +846,14 @@
 			"summary": "Summary",
 			"strengths": "Strengths",
 			"weaknesses": "Weaknesses",
-			"questions": "Questions"
+			"questions": "Questions",
+			"translateThread": "Translate thread",
+			"translate": "Translate",
+			"translateHint": "Translate this post and its replies with your configured translation service",
+			"showOriginal": "Show original",
+			"showTranslation": "Show translation",
+			"stop": "Stop",
+			"translateFailed": "Couldn’t translate this discussion. Check your translation settings and try again."
 		},
 		"arxivId": "arXiv ID",
 		"copyHint": "Click to copy {{label}}",

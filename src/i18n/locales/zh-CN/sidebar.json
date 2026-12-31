@@ -739,7 +739,6 @@
 	},
 	"paperInfo": {
 		"info": "信息",
-
 		"resize": "调整信息面板高度",
 		"selectPrompt": "选择一篇论文以查看元数据。",
 		"title": "标题",
@@ -771,7 +770,6 @@
 		"modelscopeInterpretation": "魔搭解读",
 		"codeRepo": "GitHub",
 		"huggingface": "Hugging Face",
-
 		"openInBrowser": "在浏览器中打开 {{label}}",
 		"openInSidebar": "在右侧栏打开 {{label}}",
 		"openreview": "OpenReview",
@@ -807,7 +805,14 @@
 			"summary": "概述",
 			"strengths": "优点",
 			"weaknesses": "不足",
-			"questions": "问题"
+			"questions": "问题",
+			"translateThread": "翻译问答",
+			"translate": "翻译正文",
+			"translateHint": "用当前翻译服务翻译这条内容及对应回复",
+			"showOriginal": "显示原文",
+			"showTranslation": "显示译文",
+			"stop": "停止",
+			"translateFailed": "未能翻译这段讨论，请检查翻译设置后重试。"
 		},
 		"arxivId": "arXiv 编号",
 		"copyHint": "单击复制 {{label}}",
