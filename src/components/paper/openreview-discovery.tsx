@@ -7,7 +7,6 @@ import { OpenReviewPicker } from "@/components/paper/openreview-picker";
 import { PaperTitle } from "@/components/paper/paper-title";
 import {
 	OpenReviewPanel,
-	type ReviewListener,
 	useOpenReview,
 } from "@/components/sidebar/openreview-panel";
 import { Button } from "@/components/ui/button";
@@ -29,6 +28,7 @@ import {
 	sameReviewTitle,
 } from "@/lib/paper/openreview-discovery";
 import { publishPaperReviews } from "@/lib/paper/openreview-index";
+import type { ReviewListener } from "@/lib/paper/openreview-reader";
 import type { PaperMetadata } from "@/lib/paper/types";
 import type { ApiError } from "@/lib/platform/ipc";
 import { notifyError, notifySuccess } from "@/lib/platform/notify";
