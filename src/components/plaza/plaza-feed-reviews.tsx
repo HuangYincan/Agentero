@@ -33,7 +33,12 @@ type Selection = {
 	summary?: ReviewSummary;
 	problem?: ReviewProblem;
 };
-type Preview = { id: string; target: ReviewTarget; ambiguous: boolean };
+type Preview = {
+	id: string;
+	target: ReviewTarget;
+	ambiguous: boolean;
+	instance: number;
+};
 
 export type FeedReview = {
 	label: string;
@@ -95,7 +100,8 @@ export function usePlazaFeedReviews<T extends Card>(
 
 		function open() {
 			setCurrent(undefined);
-			setPreview({
+			setPreview((prior) => ({
+				instance: (prior?.instance ?? 0) + 1,
 				id,
 				ambiguous: paper === null,
 				target: {
@@ -114,7 +120,7 @@ export function usePlazaFeedReviews<T extends Card>(
 					url: listing.url,
 					candidates: listing.candidates,
 				},
-			});
+			}));
 		}
 		return {
 			open,
@@ -155,7 +161,7 @@ export function usePlazaFeedReviews<T extends Card>(
 		forCard,
 		dialog: preview && active && (
 			<OpenReviewDialog
-				key={`openreview:${preview.id}`}
+				key={preview.instance}
 				target={preview.target}
 				vaultPath={local}
 				onClose={() => setPreview(null)}
