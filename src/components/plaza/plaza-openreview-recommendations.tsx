@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { usePlazaFeedReviews } from "@/components/plaza/plaza-feed-reviews";
 import { ReviewPaperRow } from "@/components/plaza/plaza-openreview-papers";
 import { Button } from "@/components/ui/button";
+import { notifyError } from "@/lib/platform/notify";
 import {
 	type HuggingFacePaper,
 	loadHuggingFacePapers,
@@ -52,11 +53,14 @@ export function OpenReviewRecommendations({
 				const picks = await loadPicks(vault, trending, signal);
 				if (!signal.aborted) setResult(picks);
 			} catch {
-				if (!signal.aborted) setResult("failed");
+				if (!signal.aborted) {
+					setResult("failed");
+					notifyError(t("openReviewDiscovery.recommendationsFailed"));
+				}
 			}
 		});
 		return () => controller.abort();
-	}, [active, result, vault, trending]);
+	}, [active, result, vault, trending, t]);
 	if (!result)
 		return (
 			<div
