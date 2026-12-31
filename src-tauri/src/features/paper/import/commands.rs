@@ -22,6 +22,18 @@ use serde::Deserialize;
 use std::sync::Arc;
 use tauri::State;
 
+#[tauri::command]
+pub async fn paper_openreview_search(
+    term: String,
+    by_author: bool,
+    group: String,
+    offset: u32,
+) -> Result<reviews::discovery::OpenReviewSearchPage, CommandError> {
+    reviews::discovery::search(&term, by_author, &group, offset)
+        .await
+        .map_err(Into::into)
+}
+
 /// Read public notes. Only a local paper in this window's vault can own a cache.
 #[tauri::command]
 pub async fn paper_openreview_reviews(
