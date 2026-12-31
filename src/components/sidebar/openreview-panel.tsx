@@ -32,10 +32,18 @@ import {
 	shortOpenReviewScore,
 } from "@/lib/paper/openreview";
 import {
+	paperForum,
+	type ReviewProblem,
+	type ReviewSummary,
+	summarizeForum,
+} from "@/lib/paper/openreview-discovery";
+import { publishPaperReviews } from "@/lib/paper/openreview-index";
+import { reviewFailure, reviewReadTarget } from "@/lib/paper/openreview-lookup";
+import {
 	reviewPassages,
 	translateReviewPassages,
 } from "@/lib/paper/openreview-translation";
-import { type ApiError, callCommand } from "@/lib/platform/ipc";
+import { callCommand } from "@/lib/platform/ipc";
 import { notifyError } from "@/lib/platform/notify";
 import { isRemoteVaultHandle } from "@/lib/vault/remote/remote-vault";
 import { supportsSidebarBrowser } from "@/lib/web-view/sidebar-browser-url";
@@ -45,12 +53,7 @@ type ReviewState = { url: string; paperKey: string } & (
 	| { status: "loading" }
 	| {
 			verificationAtStart: number;
-			status:
-				| "verification"
-				| "accessRequired"
-				| "notPublic"
-				| "rateLimited"
-				| "failed";
+			status: ReviewProblem;
 	  }
 	| ({
 			status: "ready";
@@ -60,31 +63,36 @@ type ReviewState = { url: string; paperKey: string } & (
 	  } & OpenReviewResult)
 );
 
-function reviewFailure(error: unknown) {
-	switch ((error as ApiError)?.code) {
-		case "openreview_verification_required":
-			return "verification";
-		case "openreview_access_required":
-			return "accessRequired";
-		case "openreview_not_public":
-			return "notPublic";
-		case "openreview_rate_limited":
-			return "rateLimited";
-		default:
-			return "failed";
-	}
-}
+export type ReviewListener = (
+	summary?: ReviewSummary,
+	snapshot?: OpenReviewResult,
+	problem?: ReviewProblem,
+) => void;
 
 export function useOpenReview(
 	url: string | null,
 	vaultPath: string | null,
 	meta: PaperMetadata | null,
+	preview?: OpenReviewResult,
+	onResult?: ReviewListener,
 ) {
 	// Two papers can share a forum, including across vaults. Never use a
 	// logical paper ID as a filesystem path.
 	const paperKey = `${vaultPath ?? ""}\0${meta?.path || meta?.id || ""}`;
 	const { t } = useTranslation("sidebar", { keyPrefix: "paperInfo.reviews" });
-	const [state, setState] = useState<ReviewState | null>(null);
+	const [state, setState] = useState<ReviewState | null>(() =>
+		url && preview?.forum.url === url
+			? {
+					url,
+					paperKey,
+					status: "ready",
+					revision: 1,
+					forum: preview.forum,
+					cached: preview.cached,
+					cachePath: preview.cachePath ?? null,
+				}
+			: null,
+	);
 	const [verification, setVerification] = useState(0);
 	const current =
 		state?.url === url && state.paperKey === paperKey ? state : null;
@@ -112,6 +120,26 @@ export function useOpenReview(
 		);
 	}, [url, paperKey]);
 
+	const indexResult = useEffectEvent((result: ReviewState | null) => {
+		if (!result || result.status === "loading") return;
+		const libraryPaper =
+			vaultPath &&
+			meta &&
+			!isRemoteVaultHandle(vaultPath) &&
+			paperForum(meta) === result.url;
+		if (result.status !== "ready") {
+			if (libraryPaper)
+				publishPaperReviews(vaultPath, meta, { problem: result.status });
+			onResult?.(undefined, undefined, result.status);
+			return;
+		}
+		if (result.refreshing) return;
+		const { forum, cached, cachePath } = result;
+		const summary = summarizeForum(forum);
+		if (libraryPaper && !result.refreshError)
+			publishPaperReviews(vaultPath, meta, { summary, persisted: !!cachePath });
+		onResult?.(summary, { forum, cached, cachePath: cachePath ?? null });
+	});
 	const reportFailure = useEffectEvent((state: ReviewState | null) => {
 		if (state?.status === "failed") notifyError(t("failed"));
 		if (state?.status === "ready" && state.refreshError) {
@@ -122,6 +150,7 @@ export function useOpenReview(
 	});
 	useEffect(() => {
 		reportFailure(current);
+		indexResult(current);
 	}, [current]);
 
 	// Fetch only on a user action. Ignore a late result after a switch, close
@@ -140,9 +169,7 @@ export function useOpenReview(
 				commands.paperOpenreviewReviews(
 					url,
 					action,
-					vaultPath && meta?.path && !isRemoteVaultHandle(vaultPath)
-						? { vaultPath, path: meta.path }
-						: null,
+					reviewReadTarget(vaultPath, meta),
 				),
 			);
 			result = {
@@ -307,7 +334,7 @@ function ReviewList({ forum }: { forum: OpenReviewForum }) {
 			)}
 			{threads.map(({ note, replies }) => (
 				<details key={note.id} className="group/review">
-					<summary className="sticky top-0 z-10 flex cursor-pointer list-none flex-wrap items-center gap-1 rounded-sm bg-sidebar py-2 text-xs hover:bg-muted focus-visible:ring-1 focus-visible:ring-ring @[13rem]/reviews:gap-x-2 [&::-webkit-details-marker]:hidden">
+					<summary className="sticky top-0 z-10 flex cursor-pointer list-none flex-wrap items-center gap-1 rounded-sm bg-sidebar py-2 text-xs hover:bg-muted in-data-[slot=dialog-content]:not-hover:bg-popover focus-visible:ring-1 focus-visible:ring-ring @[13rem]/reviews:gap-x-2 [&::-webkit-details-marker]:hidden">
 						<span className="inline-flex items-center gap-1 font-medium">
 							<ChevronRight
 								className="size-3.5 text-muted-foreground group-open/review:rotate-90"
@@ -411,7 +438,7 @@ export function OpenReviewPanel({
 	const { t } = useTranslation("sidebar", { keyPrefix: "paperInfo.reviews" });
 	const { status, url } = state;
 	return (
-		<div className="flex min-h-0 flex-1 flex-col px-3 pb-2">
+		<div className="flex min-h-0 flex-1 flex-col px-3 pb-2 in-data-[slot=dialog-content]:px-0">
 			<div className="flex shrink-0 items-center gap-2 border-b pb-1 text-xs text-muted-foreground">
 				<a
 					href={url}

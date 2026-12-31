@@ -1,3 +1,4 @@
+import { commands } from "@/generated/bindings";
 import i18n from "@/i18n";
 import { track } from "@/lib/activity";
 import { errorText } from "@/lib/core/error";
@@ -23,6 +24,7 @@ import {
 } from "@/lib/paper/api";
 import { resolvedMetaPatch } from "@/lib/paper/library-actions";
 import {
+	libraryStore,
 	refreshLibrary,
 	replaceLibraryPaper,
 	scheduleLibraryRefresh,
@@ -33,6 +35,8 @@ import {
 	ZOTERO_COLLECTION_TAG_PREFIX,
 	zoteroCollectionRoot,
 } from "@/lib/paper/tags";
+import { paperFromWire } from "@/lib/paper/wire";
+import { callCommand, toCommandError } from "@/lib/platform/ipc";
 import { logger } from "@/lib/platform/logger";
 import {
 	notifyError,
@@ -265,6 +269,57 @@ export async function paperMetaChange(
 		notifyError(errorText(e));
 		return null;
 	}
+}
+
+/** Save only the selected forum. The host checks the catalog identity
+ * under the write lock, without taking ownership of Zotero metadata. */
+export async function linkPaperToOpenReview(
+	vaultPath: string,
+	paper: PaperMetadata,
+	forumUrl: string,
+) {
+	const session = currentVaultSession();
+	if (
+		!matchesVault(session.vaultPath, vaultPath) ||
+		isRemoteVaultHandle(vaultPath)
+	)
+		return null;
+	const path = normalizeRelPaperPath(paper.path);
+	function currentPaper() {
+		const row = libraryStore.getState().paperMetaByRelPath.get(path);
+		if (
+			!row ||
+			row.id !== paper.id ||
+			row.added_at !== paper.added_at ||
+			row.title !== paper.title ||
+			(row.openreview_url && row.openreview_url !== forumUrl)
+		)
+			throw toCommandError({
+				code: "openreview_paper_changed",
+				message: i18n.t("sidebar:openReviewDiscovery.paperChanged"),
+			});
+		return row;
+	}
+	const before = currentPaper();
+	const saved = await callCommand(() =>
+		commands.paperOpenreviewLink(vaultPath, {
+			path: paper.path,
+			paperId: paper.id,
+			title: paper.title,
+			addedAt: paper.added_at,
+			forumUrl,
+		}),
+	);
+	if (!session.isActive()) return null;
+	const current = currentPaper();
+	// An intervening catalog refresh or tag edit owns the rest of the row.
+	const updated =
+		current === before
+			? paperFromWire(saved)
+			: { ...current, openreview_url: saved.openreview_url };
+	replaceLibraryPaper(paper.path, updated);
+	syncUpdatedPaperTabs(vaultPath, paper.path, updated, paper.id);
+	return updated;
 }
 
 /**
