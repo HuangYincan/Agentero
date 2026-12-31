@@ -270,6 +270,11 @@
 			"carsiNotSaved": "Not signed in",
 			"carsiRelogin": "Sign in again"
 		},
+		"openreviewImport": {
+			"label": "Find OpenReview reviews after import",
+			"description": "Send new paper titles from this library to OpenReview. You choose which matches to link.",
+			"failed": "Could not save the OpenReview preference."
+		},
 		"openreviewAuth": {
 			"label": "OpenReview",
 			"login": "Sign in",

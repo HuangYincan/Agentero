@@ -269,6 +269,11 @@
 			"carsiNotSaved": "未登录",
 			"carsiRelogin": "重新登录"
 		},
+		"openreviewImport": {
+			"label": "导入后查找 OpenReview 评审",
+			"description": "仅限当前文献库。将新论文的标题发给 OpenReview，找到投稿后由你确认关联。",
+			"failed": "无法保存 OpenReview 查找设置。"
+		},
 		"openreviewAuth": {
 			"label": "OpenReview",
 			"login": "登录",

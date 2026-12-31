@@ -61,6 +61,7 @@ import { EasyScholarSettingsBlock } from "./general/easy-scholar-settings-block"
 import { FinderIntegrationRow } from "./general/finder-integration-row";
 import { McpSettingsBlock } from "./general/mcp-settings-block";
 import { OpenReviewAuthRow } from "./general/openreview-auth-row";
+import { OpenReviewImportRow } from "./general/openreview-import-row";
 import { PrivacySettingsBlock } from "./general/privacy-settings-block";
 import { TerminalAppRow } from "./general/terminal-app-row";
 
@@ -748,6 +749,9 @@ export function GeneralPane({
 					cookie={settings.openreviewCookie}
 					expiresAt={settings.openreviewCookieExpiresAt}
 				/>
+				{isTauri() && vaultPath && hostContext.kind === "local" ? (
+					<OpenReviewImportRow vaultPath={vaultPath} />
+				) : null}
 			</SettingsGroup>
 			<SettingsSectionLabel>{t("general.sections.mcp")}</SettingsSectionLabel>
 			<McpSettingsBlock
