@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { OpenReviewIcon } from "@/components/icons/paper-service-icons";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Button } from "@/components/ui/button";
 import {
@@ -74,6 +75,7 @@ import { openSettingsWindow } from "@/lib/shell/settings-window";
 import { runTranslate } from "@/lib/translate";
 import { getVaultPath } from "@/lib/vault/store";
 import { openRemoteArxivPaper } from "@/lib/workspace/actions";
+import { type FeedReview, usePlazaFeedReviews } from "./plaza-feed-reviews";
 
 const CATEGORIES_STORAGE_KEY = "plaza:arxiv-rec:categories";
 
@@ -107,7 +109,13 @@ function readEmbeddingKey(): string {
 	return embeddingProbeKey(loadSettings().embedding);
 }
 
-export function PlazaArxivRecView({ className }: { className?: string }) {
+export function PlazaArxivRecView({
+	className,
+	active = true,
+}: {
+	className?: string;
+	active?: boolean;
+}) {
 	const { t } = useTranslation("sidebar");
 	const [items, setItems] = useState<RecommendItem[]>([]);
 	const [categories, setCategories] = useState<string[]>(loadCategories);
@@ -311,9 +319,11 @@ export function PlazaArxivRecView({ className }: { className?: string }) {
 	const probeOk = probeStatus === "ok";
 	const probePending = probeStatus === "pending";
 	const showEmpty = items.length === 0 || !probeOk;
+	const reviews = usePlazaFeedReviews(items, active);
 
 	return (
 		<div className={cn("flex h-full min-h-0 flex-col", className)}>
+			{reviews.dialog}
 			<div className="flex shrink-0 flex-wrap items-center gap-1.5 border-(--hairline) border-b bg-(--surface-header) px-2.5 py-2 backdrop-blur-xl">
 				{categories.map((category) => (
 					<span
@@ -411,6 +421,7 @@ export function PlazaArxivRecView({ className }: { className?: string }) {
 					<div className="grid gap-2">
 						{items.map((item) => (
 							<RecommendCard
+								review={reviews.forCard(item)}
 								key={item.arxivId}
 								item={item}
 								translation={translations[item.arxivId]}
@@ -520,9 +531,11 @@ function ArxivEmptyState({
 }
 
 function RecommendCard({
+	review,
 	item,
 	translation,
 }: {
+	review: FeedReview;
 	item: RecommendItem;
 	translation?: string;
 }) {
@@ -561,6 +574,21 @@ function RecommendCard({
 					className="line-clamp-2 min-w-0 flex-1 pt-0.5 font-medium text-sm leading-snug"
 				/>
 				<div className="flex shrink-0 items-center gap-0.5">
+					<Tooltip>
+						<TooltipTrigger asChild>
+							<Button
+								type="button"
+								variant="ghost"
+								size="icon-sm"
+								aria-label={review.label}
+								aria-haspopup="dialog"
+								onClick={review.open}
+							>
+								<OpenReviewIcon monochrome className="size-3.5" />
+							</Button>
+						</TooltipTrigger>
+						<TooltipContent>{review.label}</TooltipContent>
+					</Tooltip>
 					<Tooltip>
 						<TooltipTrigger asChild>
 							<Button
@@ -622,6 +650,7 @@ function RecommendCard({
 					)}
 				</div>
 			</div>
+			{review.badge}
 			<SelectionSurface
 				source={{
 					sourcePath: item.url,
