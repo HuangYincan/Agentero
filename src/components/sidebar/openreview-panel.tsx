@@ -1,5 +1,5 @@
 import { ExternalLink, RefreshCw } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { OpenReviewGuide } from "@/components/sidebar/openreview-guide";
 import { openReviewInSidebar } from "@/components/sidebar/openreview-link";
@@ -75,7 +75,7 @@ export function useOpenReview(url: string | null, paperKey: string) {
 
 function ReviewList({ forum }: { forum: OpenReviewForum }) {
 	const { t } = useTranslation("sidebar", { keyPrefix: "paperInfo.reviews" });
-	const threads = openReviewThreads(forum.notes);
+	const threads = useMemo(() => openReviewThreads(forum.notes), [forum.notes]);
 	const { translateThread, dialog } = useOpenReviewTranslation(forum.url);
 	return (
 		<div className="@container/reviews divide-y">
