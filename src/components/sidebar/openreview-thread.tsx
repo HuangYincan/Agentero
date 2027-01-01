@@ -145,7 +145,7 @@ export function OpenReviewPosts({
 				<a
 					className={cn(
 						TREE_ROW_TEXT_STATE,
-						"group/source float-right ml-2 inline-grid h-6 min-w-6 place-items-center rounded-sm text-xs tabular-nums group-focus/post:text-brand-ink focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring",
+						"openreview-action group/source float-right ml-2 inline-grid h-6 min-w-6 place-items-center rounded-sm text-xs tabular-nums group-focus/post:text-brand-ink focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring",
 					)}
 					href={openReviewPostHref(url, note.id)}
 					onClick={openReviewInSidebar}
@@ -175,7 +175,7 @@ export function OpenReviewPosts({
 						title={quote ? `${jump}\n${quote}` : jump}
 						aria-label={`${speaker} ${t("respondsTo", { target })}`}
 						aria-description={quote || undefined}
-						className="group/reply mb-1.5 flex min-h-6 cursor-pointer flex-wrap items-baseline gap-x-1.5 text-left text-sm leading-6 outline-none [overflow-wrap:anywhere] focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
+						className="openreview-action group/reply -ml-1 mb-1.5 flex min-h-6 rounded-md px-1 transition-colors duration-(--motion-duration-micro) cursor-pointer flex-wrap items-baseline gap-x-1.5 text-left text-sm leading-6 outline-none [overflow-wrap:anywhere] focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
 						onClick={(e) => showParent(e.currentTarget, parent.id)}
 					>
 						<span className="font-semibold group-focus/post:text-brand-ink group-focus/post:underline group-focus/post:underline-offset-2">
