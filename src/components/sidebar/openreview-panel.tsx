@@ -179,7 +179,7 @@ function ReviewTimestamp({ forum, cached, cachePath }: OpenReviewResult) {
 		</time>
 	);
 	return (
-		<div className="pt-1 text-caption text-muted-foreground">
+		<div className="flex items-center border-b pt-0.5 pb-2 text-caption text-muted-foreground tabular-nums">
 			{cachePath ? (
 				<button
 					type="button"
@@ -213,7 +213,7 @@ export function OpenReviewPanel({
 	const { status, url } = state;
 	return (
 		<div className="flex min-h-0 flex-1 flex-col px-3 pb-2">
-			<div className="flex shrink-0 items-center gap-2 border-b pb-1.5 text-xs text-muted-foreground">
+			<div className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
 				<a
 					href={url}
 					onClick={openReviewInSidebar}
@@ -253,7 +253,7 @@ export function OpenReviewPanel({
 					<div key={state.revision}>
 						<ReviewTimestamp {...state} />
 						{state.refreshError && (
-							<p className="text-xs text-muted-foreground" role="status">
+							<p className="pt-2 text-xs text-muted-foreground" role="status">
 								{t(
 									state.refreshError === "failed"
 										? "refreshFailed"
