@@ -74,7 +74,7 @@ export function useOpenReviewTranslation(url: string) {
 		>
 			<DialogContent
 				aria-describedby={undefined}
-				className="flex! max-h-[82vh] min-h-0 flex-col gap-3 overflow-hidden bg-popover sm:max-w-xl"
+				className="flex! max-h-[85vh] min-h-0 flex-col gap-0 overflow-hidden bg-popover p-0 sm:max-w-[min(42rem,calc(100%_-_2rem))]"
 				onCloseAutoFocus={(event) => {
 					if (selection.trigger?.isConnected) {
 						event.preventDefault();
@@ -90,9 +90,11 @@ export function useOpenReviewTranslation(url: string) {
 						close();
 				}}
 			>
-				<DialogHeader className="shrink-0">
+				<DialogHeader className="shrink-0 border-b border-(--hairline) py-3 pr-12 pl-5 sm:pl-6">
 					<div className="flex flex-wrap items-center gap-2">
-						<DialogTitle className="text-sm">{selection.label}</DialogTitle>
+						<DialogTitle className="mr-auto text-lg leading-7">
+							{selection.label}
+						</DialogTitle>
 						<Button
 							type="button"
 							variant="outline"
@@ -136,7 +138,7 @@ export function useOpenReviewTranslation(url: string) {
 				</DialogHeader>
 				<div
 					data-review-scroll
-					className="@container/reviews flex min-h-0 flex-col gap-3 overflow-y-auto overscroll-contain [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+					className="@container/reviews flex min-h-0 flex-col gap-5 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6"
 				>
 					<OpenReviewPosts
 						thread={selection.thread}
