@@ -1,6 +1,7 @@
 import { ChevronRight, MessageSquare } from "lucide-react";
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
+import { OpenReviewChatItem } from "@/components/sidebar/openreview-chat";
 import { openReviewInSidebar } from "@/components/sidebar/openreview-link";
 import {
 	ContextMenu,
@@ -134,6 +135,7 @@ export function OpenReviewRow({
 			</ContextMenuTrigger>
 			<ContextMenuContent className="w-40 min-w-0 max-w-[calc(50vw-0.75rem)]">
 				<OpenPostItem href={href} />
+				<OpenReviewChatItem forum={forum} thread={thread} />
 				<ContextMenuItem
 					onSelect={() =>
 						void copyTextToClipboard(href, {

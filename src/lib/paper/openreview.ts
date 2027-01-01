@@ -1,4 +1,6 @@
+import type { TFunction } from "i18next";
 import type { OpenReviewKind, OpenReviewNote } from "@/generated/bindings";
+import { OPENREVIEW_CONTEXT_CHARS } from "@/lib/agent/selection-source-kind";
 
 const order: Record<OpenReviewKind, number> = {
 	decision: 0,
@@ -14,6 +16,68 @@ export type ReviewThread = {
 	replies: OpenReviewNote[];
 	reviewNumber?: number;
 };
+
+export function openReviewSpeaker(
+	note: OpenReviewNote,
+	t: TFunction<"sidebar", "paperInfo.reviews">,
+	reviewNumber?: number,
+) {
+	if (note.kind === "authorResponse") return t("author");
+	if (note.kind === "review" || note.kind === "reviewerComment") {
+		const number = note.kind === "review" ? reviewNumber : note.reviewerNumber;
+		return number ? t("reviewer", { number }) : t("reviewerComment");
+	}
+	return t(note.kind);
+}
+
+export const REVIEW_BODY_FIELDS = [
+	"summary",
+	"strengths",
+	"weaknesses",
+	"questions",
+] as const;
+export const REVIEW_FIELDS = [
+	"rating",
+	"confidence",
+	"decision",
+	...REVIEW_BODY_FIELDS,
+] as const;
+
+/** Keep short replies intact. Measure the final format, including source links
+ * or JSON escapes, to find the largest equal allowance for long fields. */
+export function fitOpenReviewContext(
+	render: (excerpt: (value: string) => string) => string,
+	fieldLimit = OPENREVIEW_CONTEXT_CHARS,
+) {
+	const format = (limit: number) => {
+		let clipped = false;
+		const text = render((value) => {
+			if (value.length <= limit) return value;
+			clipped = true;
+			return `${value.slice(0, limit).replace(/[\uD800-\uDBFF]$/, "")}…`;
+		});
+		return { text, clipped };
+	};
+	const full = format(fieldLimit);
+	if (full.text.length <= OPENREVIEW_CONTEXT_CHARS) return full;
+	let low = 0;
+	let high = fieldLimit - 1;
+	while (low < high) {
+		const mid = Math.ceil((low + high) / 2);
+		if (format(mid).text.length <= OPENREVIEW_CONTEXT_CHARS) low = mid;
+		else high = mid - 1;
+	}
+	return format(low);
+}
+
+/** Include each review before spending the remaining budget on replies. */
+export function openReviewContextNotes(notes: OpenReviewNote[]) {
+	const threads = openReviewThreads(notes);
+	return [
+		...threads.map(({ note }) => note),
+		...threads.flatMap(({ replies }) => replies),
+	].slice(0, 64);
+}
 
 /** Keep the original discussion order under each review. General responses
  * and replies with no visible parent stay separate from the reviewers. */

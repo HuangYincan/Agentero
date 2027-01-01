@@ -1,6 +1,7 @@
 import { ExternalLink, RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { OpenReviewChatButton } from "@/components/sidebar/openreview-chat";
 import { openReviewInSidebar } from "@/components/sidebar/openreview-link";
 import { OpenReviewRow } from "@/components/sidebar/openreview-row";
 import { Button } from "@/components/ui/button";
@@ -132,7 +133,14 @@ export function OpenReviewPanel({
 				className="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
 			>
 				{status === "ready" ? (
-					<ReviewList forum={state.forum} />
+					<>
+						{state.forum.notes.length > 0 && (
+							<div className="@container/reviews border-b py-2">
+								<OpenReviewChatButton forum={state.forum} />
+							</div>
+						)}
+						<ReviewList forum={state.forum} />
+					</>
 				) : (
 					<div className="flex flex-col items-start gap-2 py-2 text-xs text-muted-foreground">
 						<p role="status">{t(status)}</p>
