@@ -79,8 +79,8 @@ export function OpenReviewGuide({ forum }: { forum: OpenReviewForum }) {
 		});
 	}
 	return (
-		<div className="@container/reviews border-b py-1 text-xs">
-			<div className="flex flex-wrap items-center justify-between gap-1">
+		<div className="@container/reviews border-b py-2 text-xs">
+			<div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
 				{canAnalyze && (
 					<Button
 						type="button"
@@ -139,14 +139,14 @@ export function OpenReviewGuide({ forum }: { forum: OpenReviewForum }) {
 			{task.status === "failed" && (
 				<p
 					role="alert"
-					className="pb-1 text-muted-foreground [overflow-wrap:anywhere]"
+					className="pt-1.5 text-muted-foreground [overflow-wrap:anywhere]"
 				>
 					{task.message}
 				</p>
 			)}
 			{guide && ready && (
-				<div className="select-text pb-2 leading-relaxed [overflow-wrap:anywhere]">
-					<p className="pb-1 text-caption text-muted-foreground">
+				<div className="select-text pt-2 leading-relaxed [overflow-wrap:anywhere]">
+					<p className="pb-1.5 text-caption text-muted-foreground">
 						{task.result.clipped
 							? t("reviews.clipped")
 							: guide.cited
