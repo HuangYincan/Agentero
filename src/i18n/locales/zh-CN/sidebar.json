@@ -788,6 +788,8 @@
 			"stop": "停止",
 			"translateFailed": "未能翻译这段讨论，请检查翻译设置后重试。",
 			"source": "查看原文",
+			"copyLink": "复制链接",
+			"linkCopied": "链接已复制",
 			"loading": "正在加载公开评审…",
 			"verification": "OpenReview 需要验证身份。完成网站验证后可重试。",
 			"accessRequired": "已使用网站验证，但 OpenReview 评审接口仍拒绝访问。可到「设置 → 通用 → OpenReview」登录后重试。这里只显示公开内容。",

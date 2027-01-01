@@ -44,16 +44,14 @@ function NoteText({
 	);
 }
 
-// Scrolling all ancestors with scrollIntoView can hide the panel's Back
-// button. Only move the discussion, allowing for a wrapped sticky summary.
+// Scroll only the translation dialog and leave the PDF at its current position.
 function showParent(button: HTMLButtonElement, id: string) {
 	const target = button.ownerDocument.getElementById(id);
 	const viewport = target?.closest<HTMLElement>("[data-review-scroll]");
 	if (!target || !viewport) return;
 	target.focus({ preventScroll: true });
-	const summary = target.closest("details")?.querySelector("summary");
 	const bounds = viewport.getBoundingClientRect();
-	const start = bounds.top + (summary?.getBoundingClientRect().height ?? 0);
+	const start = bounds.top;
 	const { top, bottom } = target.getBoundingClientRect();
 	if (top < start || bottom > bounds.bottom)
 		viewport.scrollTop += top - start - 4;
@@ -103,7 +101,7 @@ export function OpenReviewPosts({
 				id={id}
 				tabIndex={-1}
 				className={cn(
-					"group/post flow-root min-w-0 outline-none",
+					"group/post flow-root min-w-0 shrink-0 outline-none",
 					index > 0 && "@[15rem]/reviews:ml-3",
 				)}
 			>
