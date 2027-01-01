@@ -25,7 +25,7 @@ export function reviewPassages(notes: OpenReviewNote[]): string[] {
 	return [...new Set(passages.filter((s): s is string => !!s?.trim()))];
 }
 
-/** Translate one expanded discussion in order. A provider can return after
+/** Translate the selected discussion in order. A provider can return after
  * Stop, but no subsequent passage should leave the device in that case. */
 export async function translateReviewPassages(
 	passages: string[],
