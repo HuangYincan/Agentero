@@ -15,7 +15,7 @@ use crate::acp::updates::{
     should_drop_codex_instruction_warning, stream_from_update, ToolUpdateState,
 };
 use crate::budget::ACP_TIMEOUT;
-use crate::context_turn::{insert_context_block, prepare_context_with_delta};
+use crate::context_turn::{insert_context_block, prepare_context_with_delta, PassiveContext};
 use crate::hosted_turn::{HostedTurn, TurnLease};
 use crate::models::{
     AgentCost, AgentDescriptor, AgentFailedEvent, AgentResultPayload, AgentStatusEvent,
@@ -234,7 +234,7 @@ struct RunTurnPrep {
     prompt_only: bool,
     prefetched_sources: Vec<String>,
     cli: Option<PathBuf>,
-    next_recorded_passive: Option<String>,
+    next_recorded_passive: Option<PassiveContext>,
     is_compact_command: bool,
 }
 
@@ -440,11 +440,19 @@ async fn prepare_run_turn(params: &RunOnceParams) -> Result<RunTurnPrep, AppErro
                 .and_then(|rid| pool.last_passive_context(&params.desc.id, rid))
         })
     };
-    let prepared = prepare_context_with_delta(
+    let mut prepared = prepare_context_with_delta(
         params.vault_path.as_deref(),
         cli.as_deref(),
         params.context.as_ref(),
-        prior_passive.as_ref().map(|opt| opt.as_deref()),
+        prior_passive
+            .as_ref()
+            .map(|opt| opt.as_ref().map(|ctx| ctx.path.as_str())),
+    );
+    let next_recorded_passive = prepared.with_paper_reviews(
+        params.vault_path.as_deref(),
+        params.context.as_ref(),
+        &params.prompt,
+        prior_passive.as_ref().and_then(Option::as_ref),
     );
     let resumed_chat_fallback = params.resume_session_id.is_some()
         && !params.is_acp_command
@@ -513,7 +521,7 @@ async fn prepare_run_turn(params: &RunOnceParams) -> Result<RunTurnPrep, AppErro
         prompt_only: prepared.prompt_only,
         prefetched_sources: prepared.prefetched_sources,
         cli,
-        next_recorded_passive: prepared.next_recorded_passive,
+        next_recorded_passive,
         is_compact_command,
     })
 }

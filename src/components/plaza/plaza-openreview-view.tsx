@@ -170,6 +170,7 @@ function Results({
 						size="xs"
 						type="button"
 						variant="ghost"
+						className="openreview-action"
 						onClick={checks.pause}
 					>
 						{t("pause")}
@@ -233,7 +234,7 @@ function Results({
 							<h2>
 								<button
 									type="button"
-									className="text-left text-sm font-semibold break-words hover:underline"
+									className="openreview-action -mx-1 rounded-md px-1 text-left text-sm font-semibold break-words transition-colors duration-(--motion-duration-micro) hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
 									aria-haspopup="dialog"
 									onClick={() => preview(item)}
 								>
