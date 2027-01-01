@@ -2,6 +2,7 @@ import { ChevronRight, MessageSquare } from "lucide-react";
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { openReviewInSidebar } from "@/components/sidebar/openreview-link";
+import type { ReviewTranslationRequest } from "@/components/sidebar/use-openreview-translation";
 import {
 	ContextMenu,
 	ContextMenuContent,
@@ -14,6 +15,7 @@ import {
 	type ReviewThread,
 	shortOpenReviewScore,
 } from "@/lib/paper/openreview";
+import { reviewPassages } from "@/lib/paper/openreview-translation";
 import { copyTextToClipboard } from "@/lib/platform/clipboard";
 import { type LinkModifiers, openWebLink } from "@/lib/workspace/open-web-link";
 
@@ -42,17 +44,42 @@ function OpenPostItem({ href }: { href: string }) {
 	);
 }
 
+// Radix mounts menu items only while the menu is open. Prepare text for
+// this group alone and reuse it if the user requests a translation.
+function TranslatePostItem({
+	thread,
+	onSelect,
+}: {
+	thread: ReviewThread;
+	onSelect: (passages: string[]) => void;
+}) {
+	const { t } = useTranslation("sidebar", { keyPrefix: "paperInfo.reviews" });
+	const passages = reviewPassages([thread.note, ...thread.replies]);
+	if (!passages.length) return null;
+	return (
+		<ContextMenuItem
+			title={t("translateHint")}
+			onSelect={() => onSelect(passages)}
+		>
+			{t(thread.replies.length ? "translateThread" : "translate")}
+		</ContextMenuItem>
+	);
+}
+
 export function OpenReviewRow({
 	forum,
 	thread,
+	onTranslate,
 }: {
 	forum: OpenReviewForum;
 	thread: ReviewThread;
+	onTranslate: (request: ReviewTranslationRequest) => void;
 }) {
 	const { t, i18n } = useTranslation("sidebar", {
 		keyPrefix: "paperInfo.reviews",
 	});
 	const { note, replies, reviewNumber } = thread;
+	const trigger = useRef<HTMLAnchorElement>(null);
 	const href = openReviewPostHref(forum.url, note.id);
 	const label = reviewNumber
 		? t("review", { number: reviewNumber })
@@ -63,6 +90,7 @@ export function OpenReviewRow({
 		<ContextMenu>
 			<ContextMenuTrigger asChild>
 				<a
+					ref={trigger}
 					href={href}
 					onClick={openReviewInSidebar}
 					aria-keyshortcuts="Shift+F10"
@@ -134,6 +162,12 @@ export function OpenReviewRow({
 			</ContextMenuTrigger>
 			<ContextMenuContent className="w-40 min-w-0 max-w-[calc(50vw-0.75rem)]">
 				<OpenPostItem href={href} />
+				<TranslatePostItem
+					thread={thread}
+					onSelect={(passages) =>
+						onTranslate({ thread, label, passages, trigger: trigger.current })
+					}
+				/>
 				<ContextMenuItem
 					onSelect={() =>
 						void copyTextToClipboard(href, {

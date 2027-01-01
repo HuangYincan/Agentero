@@ -1,8 +1,9 @@
 import { ExternalLink, RefreshCw } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { openReviewInSidebar } from "@/components/sidebar/openreview-link";
 import { OpenReviewRow } from "@/components/sidebar/openreview-row";
+import { useOpenReviewTranslation } from "@/components/sidebar/use-openreview-translation";
 import { Button } from "@/components/ui/button";
 import { commands, type OpenReviewForum } from "@/generated/bindings";
 import { openReviewThreads } from "@/lib/paper/openreview";
@@ -73,7 +74,8 @@ export function useOpenReview(url: string | null, paperKey: string) {
 
 function ReviewList({ forum }: { forum: OpenReviewForum }) {
 	const { t } = useTranslation("sidebar", { keyPrefix: "paperInfo.reviews" });
-	const threads = openReviewThreads(forum.notes);
+	const threads = useMemo(() => openReviewThreads(forum.notes), [forum.notes]);
+	const { translateThread, dialog } = useOpenReviewTranslation(forum.url);
 	return (
 		<div className="@container/reviews grid grid-cols-[minmax(0,1fr)_auto] divide-y pt-1">
 			{!threads.some(({ note }) => note.kind === "review") && (
@@ -82,8 +84,14 @@ function ReviewList({ forum }: { forum: OpenReviewForum }) {
 				</p>
 			)}
 			{threads.map((thread) => (
-				<OpenReviewRow key={thread.note.id} forum={forum} thread={thread} />
+				<OpenReviewRow
+					key={thread.note.id}
+					forum={forum}
+					thread={thread}
+					onTranslate={translateThread}
+				/>
 			))}
+			{dialog}
 		</div>
 	);
 }
