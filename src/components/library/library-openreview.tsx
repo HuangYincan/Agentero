@@ -10,6 +10,16 @@ import { useTranslation } from "react-i18next";
 import { OpenReviewBadge } from "@/components/paper/openreview-badge";
 import { OpenReviewDialog } from "@/components/paper/openreview-discovery";
 import { ReviewFilterFields } from "@/components/paper/openreview-filters";
+import {
+	AlertDialog,
+	AlertDialogAction,
+	AlertDialogCancel,
+	AlertDialogContent,
+	AlertDialogDescription,
+	AlertDialogFooter,
+	AlertDialogHeader,
+	AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import {
 	Dialog,
@@ -22,15 +32,20 @@ import { useOpenReviewIndex } from "@/hooks/use-openreview-index";
 import { useOverlayRegistration } from "@/hooks/use-overlay-registration";
 import { matchesVault } from "@/lib/core/path";
 import { setEditMetaDraft } from "@/lib/paper/library-store";
-import { canCheckOpenReview } from "@/lib/paper/openreview-backfill";
+import {
+	canCheckOpenReview,
+	checkPaperReviews,
+} from "@/lib/paper/openreview-backfill";
 import {
 	filteringReviews,
 	matchesReviewFilter,
 	NO_REVIEW_FILTER,
+	paperForum,
 	type ReviewFilter,
 	type ReviewListing,
 } from "@/lib/paper/openreview-discovery";
 import type { PaperMetadata } from "@/lib/paper/types";
+import { notifyInfo } from "@/lib/platform/notify";
 import { isRemoteVaultHandle } from "@/lib/vault/remote/remote-vault";
 
 type Context = {
@@ -58,6 +73,62 @@ export function LibraryReviewBadge({
 			onClick={() => reviews.open(paper)}
 			className={card ? "mt-1" : "max-w-[48%]"}
 		/>
+	);
+}
+
+type Batch = {
+	vaultPath: string;
+	papers: PaperMetadata[];
+	selection: boolean;
+};
+
+function ConfirmReviewLookup({
+	batch,
+	close,
+}: {
+	batch: Batch;
+	close: () => void;
+}) {
+	const { t } = useTranslation(["sidebar", "common"]);
+	useOverlayRegistration("library-review-lookup", true, close);
+	const { vaultPath, papers, selection } = batch;
+	const unlinked = papers.filter((paper) => !paperForum(paper)).length;
+	return (
+		<AlertDialog
+			open
+			onOpenChange={(open) => {
+				if (!open) close();
+			}}
+		>
+			<AlertDialogContent>
+				<AlertDialogHeader>
+					<AlertDialogTitle>
+						{t(
+							selection
+								? "openReviewDiscovery.checkSelection"
+								: "openReviewDiscovery.checkScope",
+							{ count: papers.length },
+						)}
+					</AlertDialogTitle>
+					<AlertDialogDescription>
+						{t(
+							unlinked
+								? "openReviewDiscovery.batchHint"
+								: "openReviewDiscovery.batchLinked",
+							{ count: unlinked },
+						)}
+					</AlertDialogDescription>
+				</AlertDialogHeader>
+				<AlertDialogFooter>
+					<AlertDialogCancel>{t("common:cancel")}</AlertDialogCancel>
+					<AlertDialogAction
+						onClick={() => void checkPaperReviews(vaultPath, papers)}
+					>
+						{t("openReviewDiscovery.check")}
+					</AlertDialogAction>
+				</AlertDialogFooter>
+			</AlertDialogContent>
+		</AlertDialog>
 	);
 }
 
@@ -151,7 +222,18 @@ export function useLibraryReviews(
 	papers: PaperMetadata[],
 ) {
 	const local = vaultPath && !isRemoteVaultHandle(vaultPath) ? vaultPath : null;
+	const { t } = useTranslation("sidebar");
 	const listings = useOpenReviewIndex(local, papers);
+	const [batch, setBatch] = useState<Batch | null>(null);
+	function check(targets: PaperMetadata[], selection: boolean) {
+		if (!local) return;
+		const eligible = targets.filter(canCheckOpenReview);
+		if (!eligible.length) {
+			notifyInfo(t("openReviewDiscovery.noEligible"));
+			return;
+		}
+		setBatch({ vaultPath: local, papers: eligible, selection });
+	}
 	const [state, setState] = useState<{
 		vault: string | null;
 		filter: ReviewFilter;
@@ -204,6 +286,10 @@ export function useLibraryReviews(
 		active,
 		matches,
 		open,
+		check,
+		confirmation: batch && matchesVault(local, batch.vaultPath) && (
+			<ConfirmReviewLookup batch={batch} close={() => setBatch(null)} />
+		),
 		showFilters,
 		activeFilter: active && (
 			<ActiveReviewFilter
