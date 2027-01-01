@@ -16,6 +16,7 @@ use std::path::PathBuf;
 use std::sync::OnceLock;
 
 mod cache;
+pub use cache::cached_discussion;
 
 // Read on demand so clearing the browser session immediately revokes it.
 // The Host restricts this header to the public notes endpoint below.
