@@ -376,7 +376,7 @@ export function EditPaperMetaDialog({
 									type="button"
 									variant="ghost"
 									size="icon-xs"
-									className="absolute right-1 bottom-1 text-muted-foreground"
+									className="openreview-action absolute right-1 bottom-1 text-muted-foreground"
 									disabled={saving}
 									aria-label={searchLabel}
 									title={searchLabel}
