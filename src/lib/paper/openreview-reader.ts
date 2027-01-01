@@ -3,6 +3,7 @@ import {
 	type OpenReviewAction,
 	type OpenReviewResult,
 } from "@/generated/bindings";
+import i18n from "@/i18n";
 import {
 	paperForum,
 	type ReviewProblem,
@@ -13,7 +14,9 @@ import { publishPaperReviews } from "@/lib/paper/openreview-index";
 import { reviewFailure, reviewReadTarget } from "@/lib/paper/openreview-lookup";
 import type { PaperMetadata } from "@/lib/paper/types";
 import { callCommand } from "@/lib/platform/ipc";
+import { notifyError } from "@/lib/platform/notify";
 import { isRemoteVaultHandle } from "@/lib/vault/remote/remote-vault";
+import { currentVaultSession } from "@/lib/vault/store";
 
 export type ReviewState = { url: string; paperKey: string } & (
 	| { status: "loading" }
@@ -101,4 +104,47 @@ export async function readReview({
 			? { ...last, refreshError: status }
 			: { url, paperKey, status, verificationAtStart: verification };
 	}
+}
+
+/** Read the visible results in order, using the same access and indexing
+ * rules as the sidebar. Only a non-public forum is safe to skip over. */
+export async function checkReviewResults(
+	urls: readonly string[],
+	run: {
+		signal: AbortSignal;
+		checked: (url: string) => boolean;
+		owner: (url: string) => PaperMetadata | undefined;
+		record: (url: string, ...args: Parameters<ReviewListener>) => void;
+		pending: (url: string | null) => void;
+	},
+) {
+	const session = currentVaultSession();
+	const { vaultPath } = session;
+	const stale = () => run.signal.aborted || !session.isActive();
+	// Avoid duplicate work when Strict Mode probes the mount.
+	await Promise.resolve();
+	for (const url of urls) {
+		if (stale()) return;
+		if (run.checked(url)) continue;
+		const meta = run.owner(url) ?? null;
+		run.pending(url);
+		const result = await readReview({
+			url,
+			vaultPath,
+			meta,
+			paperKey: meta?.path ?? "",
+			action: "open",
+			verification: 0,
+			last: null,
+		});
+		if (stale()) return;
+		indexReviewResult(result, vaultPath, meta, (...args) =>
+			run.record(url, ...args),
+		);
+		if (result.status === "ready" || result.status === "notPublic") continue;
+		if (result.status === "failed")
+			notifyError(i18n.t("sidebar:openReviewDiscovery.checkFailed"));
+		break;
+	}
+	if (!stale()) run.pending(null);
 }

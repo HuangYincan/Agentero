@@ -294,6 +294,9 @@ pub struct LookupImportBatchArgs {
     /// Max concurrent imports; 0 or 1 means sequential.
     #[serde(default)]
     pub concurrency: Option<usize>,
+    /// The Plaza importer accepts only public submission fields.
+    #[serde(default, rename = "publicOpenReview")]
+    pub public_openreview: bool,
 }
 
 #[derive(Debug, Serialize, specta::Type)]
@@ -333,6 +336,16 @@ pub async fn import_by_identifier_with_progress(
     cache: Option<&CapsCache>,
     note_mode: NoteShellMode,
 ) -> Result<LookupImportResult, AppError> {
+    import_identifier(args, app, cache, note_mode, false).await
+}
+
+async fn import_identifier(
+    args: LookupImportArgs,
+    app: Option<&AppHandle>,
+    cache: Option<&CapsCache>,
+    note_mode: NoteShellMode,
+    public_openreview: bool,
+) -> Result<LookupImportResult, AppError> {
     use crate::features::import::paper_import::{
         paper_commit, AssetsPolicy, DedupePolicy, PaperCommitOptions,
     };
@@ -347,7 +360,16 @@ pub async fn import_by_identifier_with_progress(
     }
 
     check_task_not_cancelled(args.task_id.as_deref())?;
-    let resolved = resolve_metadata(text, &base, args.task_id.as_deref()).await?;
+    let resolved = if public_openreview {
+        ResolvedMetadata {
+            record: openreview::reviews::discovery::public_import(text).await?,
+            used_translator: false,
+            notices: Vec::new(),
+            page_snapshot: PageSnapshotPlan::Skip,
+        }
+    } else {
+        resolve_metadata(text, &base, args.task_id.as_deref()).await?
+    };
     check_task_not_cancelled(args.task_id.as_deref())?;
 
     let ResolvedMetadata {
@@ -357,19 +379,24 @@ pub async fn import_by_identifier_with_progress(
         page_snapshot: snapshot_plan,
     } = resolved;
 
+    let assets = if public_openreview && meta.pdf_url.is_none() {
+        AssetsPolicy::Deferred
+    } else {
+        AssetsPolicy::SyncDownload {
+            cookies: None,
+            progress: AssetProgressContext {
+                app,
+                task_id: args.task_id.as_deref(),
+            },
+        }
+    };
     let commit = paper_commit(
         meta,
         PaperCommitOptions {
             vault: &vault,
             parent_dir: &args.parent_dir,
             dedupe: DedupePolicy::ByIdentifiers,
-            assets: AssetsPolicy::SyncDownload {
-                cookies: None,
-                progress: AssetProgressContext {
-                    app,
-                    task_id: args.task_id.as_deref(),
-                },
-            },
+            assets,
             translate_abstract: true,
             note_mode,
             fresh_timestamps: false,
@@ -385,7 +412,11 @@ pub async fn import_by_identifier_with_progress(
         openreview::reviews::attach_import(&vault, &commit.path, id).await;
     }
     let is_openreview = forum.is_some();
-    if commit.status == paper_import::CommitStatus::Deduped && commit.pdf && is_openreview {
+    if !public_openreview
+        && commit.status == paper_import::CommitStatus::Deduped
+        && commit.pdf
+        && is_openreview
+    {
         let pdf = crate::features::paper::capabilities::probe_paper_caps(&vault.join(&commit.path))
             .pdf_path;
         webpage::fill_openreview_metadata(
@@ -538,7 +569,8 @@ pub async fn import_by_identifier_batch(
         let counter = counter.clone();
         let task_id = args.task_id.clone();
         async move {
-            let result = import_by_identifier_with_progress(single, app, cache, note_mode).await;
+            let result =
+                import_identifier(single, app, cache, note_mode, args.public_openreview).await;
             let done = counter.fetch_add(1, Ordering::SeqCst) + 1;
             emit_batch_progress(app, task_id.as_deref(), done, total);
             match result {
@@ -1747,6 +1779,7 @@ mod tests {
             translator_base_url: None,
             task_id: None,
             concurrency: None,
+            public_openreview: false,
         };
         let result = import_by_identifier_batch(args, None, None, NoteShellMode::Standard)
             .await

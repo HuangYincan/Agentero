@@ -1,8 +1,13 @@
 //! Public submission search is deliberately independent of the reader's
 //! account. An index hit is a possible forum, never evidence of a review.
 use super::{field, public, unavailable, valid_note_id, venue_label, AppError, StatusCode, Value};
+use crate::features::paper::{
+    catalog::papers::PaperRecord,
+    import::sources::openreview::{forum_url, is_stub, url_only_record, venue_year},
+};
 use serde::Serialize;
 use std::collections::HashSet;
+use url::Url;
 
 const PAGE_SIZE: usize = 40;
 
@@ -20,6 +25,30 @@ pub struct OpenReviewCandidate {
 pub struct OpenReviewSearchPage {
     pub candidates: Vec<OpenReviewCandidate>,
     pub next_offset: Option<u32>,
+}
+
+fn public_authors(note: &Value) -> Vec<String> {
+    let authors = &note["content"]["authors"];
+    authors
+        .get("value")
+        .unwrap_or(authors)
+        .as_array()
+        .filter(|_| public(authors, true))
+        .into_iter()
+        .flatten()
+        // Some venues publish author objects. Only consume public display
+        // names, never account IDs, profiles or other identifying fields.
+        .filter_map(|author| {
+            let name = author.get("fullname").unwrap_or(author);
+            if !public(author, true) || !public(name, true) {
+                return None;
+            }
+            name.get("value").unwrap_or(name).as_str()
+        })
+        .map(str::trim)
+        .filter(|name| !name.is_empty() && !name.eq_ignore_ascii_case("anonymous"))
+        .map(str::to_owned)
+        .collect()
 }
 
 fn candidate(note: &Value) -> Option<OpenReviewCandidate> {
@@ -41,31 +70,10 @@ fn candidate(note: &Value) -> Option<OpenReviewCandidate> {
         return None;
     }
 
-    let authors = &note["content"]["authors"];
-    let authors = authors
-        .get("value")
-        .unwrap_or(authors)
-        .as_array()
-        .filter(|_| public(authors, true))
-        .into_iter()
-        .flatten()
-        // Some venues publish author objects. Only consume public display
-        // names, never account IDs, profiles or other identifying fields.
-        .filter_map(|author| {
-            let name = author.get("fullname").unwrap_or(author);
-            if !public(author, true) || !public(name, true) {
-                return None;
-            }
-            name.get("value").unwrap_or(name).as_str()
-        })
-        .map(str::trim)
-        .filter(|name| !name.is_empty() && !name.eq_ignore_ascii_case("anonymous"))
-        .map(str::to_owned)
-        .collect();
     Some(OpenReviewCandidate {
         url: format!("https://openreview.net/forum?id={id}"),
         title: field(note, &["title"])?,
-        authors,
+        authors: public_authors(note),
         venue: venue_label(note),
     })
 }
@@ -126,4 +134,35 @@ pub async fn search(
         return Err(unavailable());
     }
     parse_page(&response.json().await.map_err(|_| unavailable())?, offset)
+}
+
+// Recheck the submission at import time. A signed-in response can contain
+// hidden metadata even when its discussion is public. Do not fall through
+// to account-only metadata, HTML or a PDF to recover a restricted field.
+pub(crate) async fn public_import(text: &str) -> Result<PaperRecord, AppError> {
+    let (id, forum) = forum_url(text).ok_or_else(super::not_public)?;
+    let data = super::request_notes(&id, false, false).await?;
+    public_record(&data, &id, forum)
+}
+
+fn public_record(data: &Value, id: &str, forum: Url) -> Result<PaperRecord, AppError> {
+    let note = super::public_submission(data, id)?;
+    let mut record = url_only_record(id, forum);
+    record.title = field(note, &["title"]).ok_or_else(super::not_public)?;
+    if is_stub(&record, id) {
+        return Err(super::not_public());
+    }
+    record.authors = public_authors(note);
+    record.abstract_text = field(note, &["abstract"]);
+    record.publication = field(note, &["venue"]);
+    record.year = field(note, &["venueid"])
+        .as_deref()
+        .and_then(venue_year)
+        .and_then(|year| year.parse().ok());
+    record.doi = field(note, &["doi"]);
+    if field(note, &["pdf"]).is_none() {
+        record.pdf_url = None;
+    }
+    record.meta_source = Some("openreview_api".into());
+    Ok(record)
 }

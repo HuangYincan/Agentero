@@ -1,7 +1,8 @@
 /**
  * Import a paper from a 广场 source into the vault.
  *
- * Two routes, because they are not equally good:
+ * Native OpenReview submissions go straight through the forum importer.
+ * Rows from the embedded sources keep their existing routes:
  *
  * - **arXiv rows** keep the 魔棒 path with the arxiv.org URL: the Host's native
  *   arXiv handling additionally yields `arxiv_id` and the LaTeX source.
@@ -16,7 +17,9 @@
 import { commands } from "@/generated/bindings";
 import i18n from "@/i18n";
 import { errorText } from "@/lib/core/error";
+import { matchesVault } from "@/lib/core/path";
 import { enqueueTaskSettled, type TaskExecutorContext } from "@/lib/jobs/tasks";
+import { openReviewSourceHref } from "@/lib/paper/external-links";
 import { lookupSubmit } from "@/lib/paper/import-actions";
 import { currentLookupParentDir } from "@/lib/paper/library-actions";
 import { refreshLibrary } from "@/lib/paper/library-store";
@@ -68,10 +71,11 @@ function pwcPaperId(request: PlazaImportRequest): string | null {
 	}
 }
 
-/** arXiv rows: reuse 魔棒 so `arxiv_id` and the LaTeX source come along. */
+/** Keep the lookup job, progress, destination and deduplication for both sources. */
 function importViaLookup(
 	request: PlazaImportRequest,
 	parentDir: string,
+	publicOpenReview = false,
 ): Promise<boolean> {
 	return new Promise<boolean>((resolve) => {
 		let settled = false;
@@ -84,6 +88,7 @@ function importViaLookup(
 		}
 		void lookupSubmit([request.url], {
 			parentDir,
+			...(publicOpenReview ? { publicOpenReview: true } : {}),
 			onComplete: (result) =>
 				settle(
 					result.imported.length > 0 ||
@@ -96,6 +101,19 @@ function importViaLookup(
 				settle(false);
 			});
 	});
+}
+
+/** Do not route papers.cool rows that happen to link to OpenReview through
+ * this path. Only the native picker provides a confirmed forum. */
+export async function importOpenReviewPaper(
+	vaultPath: string,
+	forum: string,
+	title: string,
+	folder: string,
+) {
+	const url = openReviewSourceHref(forum);
+	if (!url || !matchesVault(getVaultPath(), vaultPath)) return false;
+	return importViaLookup({ id: url, url, title }, folder, true);
 }
 
 /** Everything else: read the row's papers.cool page, no Translator involved. */
