@@ -190,6 +190,7 @@ export type LayoutTranslateSidecar = {
 	schemaVersion: number;
 	source: {
 		mode: "pdf-layout-translate";
+		partial?: boolean;
 		generatedAt: string;
 		providerId: TranslateProviderId;
 		sourceLang: string;
@@ -217,6 +218,8 @@ export type LayoutTranslateWriteOptions = {
 	 * all completed cached blocks when merging that subset.
 	 */
 	preserveExisting?: boolean;
+	/** Full document scope, including blocks outside a single-page write. */
+	documentIds?: readonly string[];
 };
 
 export {
@@ -840,6 +843,9 @@ export async function writeLayoutTranslateSidecar(
 		schemaVersion: LAYOUT_TRANSLATE_SIDECAR_SCHEMA_VERSION,
 		source: {
 			mode: "pdf-layout-translate",
+			partial: options.documentIds
+				? options.documentIds.some((id) => !merged.has(id))
+				: done.length < items.length,
 			generatedAt: new Date().toISOString(),
 			providerId: key.providerId,
 			sourceLang: key.sourceLang,

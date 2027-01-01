@@ -78,9 +78,11 @@ function ReviewList({ forum }: { forum: OpenReviewForum }) {
 	const threads = useMemo(() => openReviewThreads(forum.notes), [forum.notes]);
 	const { translateThread, dialog } = useOpenReviewTranslation(forum.url);
 	return (
-		<div className="@container/reviews divide-y">
+		<div className="@container/reviews grid grid-cols-[minmax(0,1fr)_auto] divide-y pt-1">
 			{!threads.some(({ note }) => note.kind === "review") && (
-				<p className="py-2 text-xs text-muted-foreground">{t("empty")}</p>
+				<p className="col-span-full py-2 text-xs text-muted-foreground">
+					{t("empty")}
+				</p>
 			)}
 			{threads.map((thread) => (
 				<OpenReviewRow
@@ -106,7 +108,7 @@ export function OpenReviewPanel({
 	const { status, url } = state;
 	return (
 		<div className="flex min-h-0 flex-1 flex-col px-3 pb-2">
-			<div className="flex shrink-0 items-center gap-2 border-b pb-1 text-xs text-muted-foreground">
+			<div className="flex shrink-0 items-center gap-2 border-b pb-1.5 text-xs text-muted-foreground">
 				<a
 					href={url}
 					onClick={openReviewInSidebar}
@@ -140,7 +142,9 @@ export function OpenReviewPanel({
 				{status === "ready" ? (
 					<>
 						{state.forum.notes.length > 0 && (
-							<OpenReviewChatButton forum={state.forum} />
+							<div className="@container/reviews border-b py-2">
+								<OpenReviewChatButton forum={state.forum} />
+							</div>
 						)}
 						<ReviewList forum={state.forum} />
 					</>
