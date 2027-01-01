@@ -1,5 +1,8 @@
 //! Attach one turn's context plan to the ACP prompt.
 
+mod openreview;
+pub(crate) use openreview::PassiveContext;
+
 use agentero_core::features::context::{
     facts_from_anchors, plan_from_facts, render_prompt_block, render_slim_context_block,
     resolve_in_vault, ContextAnchor, ContextExpansion, ContextRequest, ContextSourceKind,

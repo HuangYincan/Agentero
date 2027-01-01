@@ -169,6 +169,7 @@ function ReviewFilterDialog({
 					<Button
 						type="button"
 						variant="ghost"
+						className="openreview-action"
 						disabled={!filteringReviews(draft)}
 						onClick={() => setDraft(NO_REVIEW_FILTER)}
 					>

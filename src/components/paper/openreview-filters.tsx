@@ -47,7 +47,7 @@ function Facet<T extends string>({
 				<SelectTrigger
 					aria-label={label}
 					size="sm"
-					className="min-w-0 w-full text-xs"
+					className="openreview-action min-w-0 w-full text-xs"
 				>
 					<SelectValue />
 				</SelectTrigger>
@@ -161,7 +161,7 @@ export function OpenReviewFilters(props: Props) {
 					aria-label={t("filter")}
 					aria-pressed={active}
 					className={cn(
-						"gap-1.5 text-xs text-muted-foreground",
+						"openreview-action gap-1.5 text-xs text-muted-foreground",
 						active && "bg-accent text-foreground ring-1 ring-ring/40",
 					)}
 				>
@@ -179,6 +179,7 @@ export function OpenReviewFilters(props: Props) {
 						type="button"
 						variant="ghost"
 						size="xs"
+						className="openreview-action"
 						disabled={!active}
 						onClick={() => props.onChange(NO_REVIEW_FILTER)}
 					>
