@@ -21,11 +21,7 @@ import {
 } from "@/components/plaza/plaza-openreview-papers";
 import { OpenReviewRecommendations } from "@/components/plaza/plaza-openreview-recommendations";
 import { Button } from "@/components/ui/button";
-import {
-	useLibraryStore,
-	useSettings,
-	useVaultStore,
-} from "@/hooks/use-app-stores";
+import { useLibraryStore, useVaultStore } from "@/hooks/use-app-stores";
 import {
 	REVIEW_PAGE_SIZE,
 	useOpenReviewResults,
@@ -66,10 +62,6 @@ function ReviewPage({
 	const { t } = useTranslation("sidebar", { keyPrefix: "openReviewDiscovery" });
 	const [source, setSource] = useState<"library" | "recommended" | null>(null);
 	const local = vault && !isRemoteVaultHandle(vault) ? vault : null;
-	const hidden = useSettings((s) => s.plazaHiddenSources);
-	const recommendationsVault = hidden.includes("arxiv-rec") ? null : local;
-	const trending = !hidden.includes("huggingface");
-	const available = !!recommendationsVault || trending;
 	const search = useReviewSearch();
 	const hasResults = !!search.items?.length;
 	const landing = !hasResults && search.pending !== "replace";
@@ -79,24 +71,17 @@ function ReviewPage({
 				title={t(source === "library" ? "localLibrary" : "recommended")}
 				onBack={() => setSource(null)}
 			>
-				{source === "library" ? (
-					local && (
-						<OpenReviewLibrary
-							vault={local}
-							initialQuery={search.query.term}
-							active={active}
-						/>
-					)
-				) : available ? (
-					<OpenReviewRecommendations
-						key={`${!!recommendationsVault}:${trending}`}
-						vault={recommendationsVault}
-						trending={trending}
-						active={active}
-					/>
-				) : (
-					<p className="text-xs text-muted-foreground">{t("noSources")}</p>
-				)}
+				{source === "library"
+					? local && (
+							<OpenReviewLibrary
+								vault={local}
+								initialQuery={search.query.term}
+								active={active}
+							/>
+						)
+					: local && (
+							<OpenReviewRecommendations vault={local} active={active} />
+						)}
 			</ReviewCollection>
 		);
 	}
@@ -134,18 +119,14 @@ function ReviewPage({
 								{(["library", "recommended"] as const).map((option) => {
 									const fromLibrary = option === "library";
 									const Icon = fromLibrary ? Library : Sparkles;
-									const unavailable = fromLibrary ? !local : !available;
+									const unavailable = !local;
 									return (
 										<Button
 											key={option}
 											type="button"
 											variant="secondary"
 											className="gap-1.5 px-3 text-xs disabled:pointer-events-auto disabled:cursor-not-allowed disabled:hover:bg-secondary disabled:active:bg-secondary disabled:active:scale-100 @max-[11rem]/review-home:w-full @max-[14rem]/review-home:px-2 @max-[14rem]/review-home:[&_svg]:hidden @min-[22rem]/review-home:h-9 @min-[22rem]/review-home:px-4 @min-[22rem]/review-home:text-sm"
-											title={
-												unavailable
-													? t(fromLibrary ? "localOnly" : "noSources")
-													: undefined
-											}
+											title={unavailable ? t("localOnly") : undefined}
 											disabled={unavailable || search.busy}
 											onClick={() => setSource(option)}
 										>

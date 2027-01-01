@@ -12,9 +12,11 @@ description: 从 OpenReview、Cool Papers、Hugging Face、Papers with Code 等�
 有论文标题或论坛链接时，可以直接搜索。也可以从搜索框下方选择论文。
 
 - **本地论文库** 会沿用搜索框中的关键词。可以按标题、作者或会议筛选。点已关联的论文会优先读取本地评审缓存。
-- **推荐论文** 优先显示当前论文库已有的 [arXiv 每日推荐](/usage/discovery/arxiv-daily/)。没有推荐时，会加载 Hugging Face 热门论文。这里仅使用广场中启用的来源，不会重新生成推荐。
+- **推荐论文** 仅显示 OpenReview 上有公开评审的投稿。点论文可直接查看对应论坛的评审。
 
-浏览这两个列表时不会自动向 OpenReview 查询。点选未关联的论文后，应用才会按标题查找公开投稿。部分论文没有公开评审。
+首次打开当天的推荐列表时，Agentero 从 OpenReview 获取一批公开投稿，使用与 [arXiv 每日推荐](/usage/discovery/arxiv-daily/) 相同的 Embedding 设置和排序方法，将投稿标题、摘要与你本地论文库中有摘要的论文比对。最近入库的论文权重更高。结果按论文库和模型分别缓存，当天再次打开时复用。
+
+论文库的标题和摘要不发送给 OpenReview。生成向量时，尚未缓存的文本会发给你在 **设置 → Agent** 中选择的 Embedding 服务。未配置模型时，可从推荐页打开设置。
 
 <Steps>
   <Step>

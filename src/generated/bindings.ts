@@ -549,6 +549,8 @@ export const commands = {
 	recommendArxiv: (args: RecommendArxivArgs_Deserialize, options?: InvokeOptions) => typedError<RecommendResult_Serialize, ErrorBody_Serialize>(__TAURI_INVOKE("recommend_arxiv", { args }, options)),
 	/** Stored recommendation run, if any — lets the page render before refreshing. */
 	recommendArxivLast: (args: RecommendArxivLastArgs, options?: InvokeOptions) => typedError<RecommendResult_Serialize | null, ErrorBody_Serialize>(__TAURI_INVOKE("recommend_arxiv_last", { args }, options)),
+	/** Rank public OpenReview submissions with readable reviews against this library. */
+	recommendOpenreview: (vaultPath: string, options?: InvokeOptions) => typedError<OpenReviewCandidate_Serialize[], ErrorBody_Serialize>(__TAURI_INVOKE("recommend_openreview", { vaultPath }, options)),
 	/**
 	 * Liveness check for the user's configured embedding endpoint.
 	 *

@@ -1,4 +1,4 @@
-//! Tauri commands for arXiv daily recommendation.
+//! Tauri commands for daily recommendations.
 
 use super::{
     last_result, list_embedding_models as fetch_embedding_models, probe_embedding_endpoint,
@@ -9,6 +9,7 @@ use crate::core::blocking::run_blocking;
 use crate::core::command_util::try_vault;
 use crate::core::error::CommandError;
 use crate::features::system::settings::AppSettingsStore;
+use agentero_core::features::paper::import::openreview::reviews::discovery::OpenReviewCandidate;
 use serde::Deserialize;
 use tauri::{AppHandle, Manager};
 
@@ -42,6 +43,19 @@ pub async fn recommend_arxiv(
         Ok(result) => Ok(result),
         Err(e) => Err(CommandError::from(e)),
     }
+}
+
+/// Rank public OpenReview submissions with readable reviews against this library.
+#[tauri::command]
+pub async fn recommend_openreview(
+    app: AppHandle,
+    vault_path: String,
+) -> Result<Vec<OpenReviewCandidate>, CommandError> {
+    let vault = try_vault!(&vault_path);
+    let embedding = app.state::<AppSettingsStore>().embedding_config();
+    super::recommend_openreview(&vault, embedding)
+        .await
+        .map_err(Into::into)
 }
 
 #[derive(Debug, Deserialize, specta::Type)]
