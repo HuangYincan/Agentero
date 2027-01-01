@@ -4,9 +4,11 @@ import { useTranslation } from "react-i18next";
 import { usePlazaFeedReviews } from "@/components/plaza/plaza-feed-reviews";
 import { ReviewPaperRow } from "@/components/plaza/plaza-openreview-papers";
 import { Button } from "@/components/ui/button";
+import { commands } from "@/generated/bindings";
 import { useSettings } from "@/hooks/use-app-stores";
 import type { ReviewCandidate } from "@/lib/paper/openreview-discovery";
 import { reviewFailure } from "@/lib/paper/openreview-lookup";
+import { callCommand } from "@/lib/platform/ipc";
 import { notifyError } from "@/lib/platform/notify";
 import {
 	isEmptyCorpusError,
@@ -23,12 +25,9 @@ function failure(error: unknown) {
 	if (isNoCandidatesError(error))
 		return "openReviewDiscovery.noRecommendations";
 	const reason = reviewFailure(error);
-	if (
-		reason === "verification" ||
-		reason === "accessRequired" ||
-		reason === "rateLimited"
-	)
-		return `paperInfo.reviews.${reason}` as const;
+	if (reason === "verification" || reason === "accessRequired")
+		return "openReviewDiscovery.blocked";
+	if (reason === "rateLimited") return "paperInfo.reviews.rateLimited";
 	return "openReviewDiscovery.recommendationsFailed";
 }
 
@@ -89,22 +88,57 @@ export function OpenReviewRecommendations({
 		return (
 			<div className="flex flex-col items-center gap-3 py-6 text-sm text-muted-foreground">
 				<span role="status">{t(result)}</span>
-				<Button
-					type="button"
-					variant="outline"
-					size="sm"
-					onClick={() =>
-						configure ? openSettingsWindow("agent") : setPicks(null)
-					}
-				>
-					{t(
-						configure ? "plaza.arxivRec.openSettings" : "plaza.arxivRec.retry",
-					)}
-				</Button>
+				{result === "openReviewDiscovery.blocked" ? (
+					<OpenReviewLogin onSuccess={() => setPicks(null)} />
+				) : (
+					<Button
+						type="button"
+						variant="outline"
+						size="sm"
+						onClick={() =>
+							configure ? openSettingsWindow("agent") : setPicks(null)
+						}
+					>
+						{t(
+							configure
+								? "plaza.arxivRec.openSettings"
+								: "plaza.arxivRec.retry",
+						)}
+					</Button>
+				)}
 			</div>
 		);
 	}
 	return <RecommendedPapers papers={result} active={active} />;
+}
+
+function OpenReviewLogin({ onSuccess }: { onSuccess: () => void }) {
+	const { t } = useTranslation("settings", {
+		keyPrefix: "general.openreviewAuth",
+	});
+	const [pending, setPending] = useState(false);
+	async function login() {
+		setPending(true);
+		try {
+			if (await callCommand(() => commands.openreviewAuthLoginOpen()))
+				onSuccess();
+		} catch {
+			notifyError(t("loginFailed"));
+		} finally {
+			setPending(false);
+		}
+	}
+	return (
+		<Button
+			type="button"
+			variant="outline"
+			size="sm"
+			disabled={pending}
+			onClick={() => void login()}
+		>
+			{t(pending ? "loggingIn" : "login")}
+		</Button>
+	);
 }
 
 function RecommendedPapers({

@@ -14,7 +14,9 @@ description: 从 OpenReview、Cool Papers、Hugging Face、Papers with Code 等�
 - **本地论文库** 会沿用搜索框中的关键词。可以按标题、作者或会议筛选。点已关联的论文会优先读取本地评审缓存。
 - **推荐论文** 仅显示 OpenReview 上有公开评审的投稿。点论文可直接查看对应论坛的评审。
 
-首次打开当天的推荐列表时，Agentero 从 OpenReview 获取一批公开投稿，使用与 [arXiv 每日推荐](/usage/discovery/arxiv-daily/) 相同的 Embedding 设置和排序方法，将投稿标题、摘要与你本地论文库中有摘要的论文比对。最近入库的论文权重更高。结果按论文库和模型分别缓存，当天再次打开时复用。
+首次打开当天的推荐列表时，Agentero 从 OpenReview 获取一批 TMLR、ICLR、ICML 和 NeurIPS 的公开投稿。若 OpenReview 要求验证身份，点 **登录** 完成后会自动重试一次。
+
+推荐使用与 [arXiv 每日推荐](/usage/discovery/arxiv-daily/) 相同的 Embedding 设置和排序方法，将投稿标题、摘要与你本地论文库中有摘要的论文比对。最近入库的论文权重更高。结果按论文库和模型分别缓存，同一个 UTC 日内再次打开时复用。
 
 论文库的标题和摘要不发送给 OpenReview。生成向量时，尚未缓存的文本会发给你在 **设置 → Agent** 中选择的 Embedding 服务。未配置模型时，可从推荐页打开设置。
 
