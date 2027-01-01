@@ -35,6 +35,7 @@ export function ReviewCollection({
 					type="button"
 					size="icon-sm"
 					variant="ghost"
+					className="openreview-action"
 					aria-label={t("backHome")}
 					title={t("backHome")}
 					onClick={onBack}
@@ -72,7 +73,7 @@ export function ReviewPaperRow({
 				aria-haspopup="dialog"
 				title={label}
 				onClick={onOpen}
-				className="group flex w-full min-w-0 items-center gap-2 rounded-lg px-2 py-2.5 text-left hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+				className="group flex w-full min-w-0 items-center gap-2 rounded-lg px-2 py-2.5 openreview-action text-left transition-colors duration-(--motion-duration-micro) focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
 			>
 				<span className="flex min-w-0 flex-1 flex-col gap-1">
 					<span className="line-clamp-2 break-words text-sm font-medium leading-snug">
@@ -157,6 +158,7 @@ export function OpenReviewLibrary({
 							type="button"
 							variant="ghost"
 							size="sm"
+							className="openreview-action"
 							onClick={() => setLimit((n) => n + PAGE_SIZE)}
 						>
 							{t("loadMore")}

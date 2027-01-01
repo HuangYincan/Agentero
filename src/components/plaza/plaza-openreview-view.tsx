@@ -140,7 +140,7 @@ function ReviewPage({
 											key={option}
 											type="button"
 											variant="secondary"
-											className="gap-1.5 px-3 text-xs disabled:pointer-events-auto disabled:cursor-not-allowed @max-[11rem]/review-home:w-full @max-[14rem]/review-home:px-2 @max-[14rem]/review-home:[&_svg]:hidden @min-[22rem]/review-home:h-9 @min-[22rem]/review-home:px-4 @min-[22rem]/review-home:text-sm"
+											className="gap-1.5 px-3 text-xs disabled:pointer-events-auto disabled:cursor-not-allowed disabled:hover:bg-secondary disabled:active:bg-secondary disabled:active:scale-100 @max-[11rem]/review-home:w-full @max-[14rem]/review-home:px-2 @max-[14rem]/review-home:[&_svg]:hidden @min-[22rem]/review-home:h-9 @min-[22rem]/review-home:px-4 @min-[22rem]/review-home:text-sm"
 											title={
 												unavailable
 													? t(fromLibrary ? "localOnly" : "noSources")
