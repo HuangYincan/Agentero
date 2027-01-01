@@ -140,6 +140,7 @@ export function usePlazaFeedReviews<T extends Card>(
 								type="button"
 								size="icon-xs"
 								variant="ghost"
+								className="openreview-action"
 								aria-label={t("openReviewDiscovery.removeOnCard")}
 								title={t("openReviewDiscovery.removeOnCard")}
 								onClick={() => {

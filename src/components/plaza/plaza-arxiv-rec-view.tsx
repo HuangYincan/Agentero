@@ -605,6 +605,7 @@ function RecommendCard({
 								type="button"
 								variant="ghost"
 								size="icon-sm"
+								className="openreview-action"
 								aria-label={review.label}
 								aria-haspopup="dialog"
 								onClick={review.open}

@@ -1917,11 +1917,12 @@ export function PapersLibrary({
 										? "openReviewDiscovery.filterPapers"
 										: "papersLibrary.filterTags",
 								)}
-								className={
+								className={cn(
+									reviews.showFilters && "openreview-action",
 									tagFilterActive
 										? "bg-accent text-accent-foreground"
-										: "text-muted-foreground"
-								}
+										: "text-muted-foreground",
+								)}
 							>
 								<ListFilter aria-hidden />
 							</Button>

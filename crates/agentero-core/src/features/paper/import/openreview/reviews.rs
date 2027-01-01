@@ -19,6 +19,7 @@ mod cache;
 pub mod discovery;
 pub mod library;
 
+pub use cache::cached_discussion;
 pub(crate) use cache::preview::attach_import;
 
 /// A verified local vault. A missing path is a preview before import and

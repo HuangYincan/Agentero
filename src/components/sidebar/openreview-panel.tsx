@@ -148,11 +148,11 @@ function ReviewTimestamp({ forum, cached, cachePath }: OpenReviewResult) {
 		</time>
 	);
 	return (
-		<div className="flex items-center border-b pt-0.5 pb-2 text-caption text-muted-foreground tabular-nums">
+		<div className="flex items-center min-h-6 border-b pb-1 text-caption text-muted-foreground tabular-nums">
 			{cachePath ? (
 				<button
 					type="button"
-					className="inline-flex items-center gap-1 hover:text-foreground hover:underline focus-visible:ring-1 focus-visible:ring-ring"
+					className="openreview-action inline-flex h-6 items-center gap-1 rounded-md px-1 transition-colors duration-(--motion-duration-micro) hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
 					title={t("showCache")}
 					aria-label={t("showCache")}
 					onClick={() =>
@@ -189,7 +189,7 @@ export function OpenReviewPanel({
 					target="_blank"
 					rel="noreferrer"
 					title={t("forum")}
-					className="inline-flex min-w-0 flex-1 items-center gap-1 hover:text-foreground hover:underline"
+					className="openreview-action inline-flex h-6 min-w-0 items-center gap-1 rounded-md px-1 transition-colors duration-(--motion-duration-micro) hover:underline focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
 				>
 					<span className="truncate">
 						{(status === "ready" && state.forum.venue) || "OpenReview"}
@@ -200,6 +200,7 @@ export function OpenReviewPanel({
 					<Button
 						type="button"
 						variant="ghost"
+						className="openreview-action ml-auto"
 						size="icon-xs"
 						title={t("refresh")}
 						aria-label={t("refresh")}
