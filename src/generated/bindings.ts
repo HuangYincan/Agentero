@@ -363,6 +363,7 @@ export const commands = {
 	paperRecaptureWebpage: (vaultPath: string, path: string, options?: InvokeOptions) => typedError<WebpageSnapshotResult, ErrorBody_Serialize>(__TAURI_INVOKE("paper_recapture_webpage", { vaultPath, path }, options)),
 	/** Read public OpenReview notes. Only the explicit verification action opens a window. */
 	paperOpenreviewReviews: (forumUrl: string, verify: boolean, options?: InvokeOptions) => typedError<OpenReviewForum_Serialize, ErrorBody_Serialize>(__TAURI_INVOKE("paper_openreview_reviews", { forumUrl, verify }, options)),
+	paperOpenreviewSearch: (term: string, byAuthor: boolean, group: string, offset: number, options?: InvokeOptions) => typedError<OpenReviewSearchPage_Serialize, ErrorBody_Serialize>(__TAURI_INVOKE("paper_openreview_search", { term, byAuthor, group, offset }, options)),
 	/** Verify access to a PDF on the catalog entry the user chose to retry. */
 	paperVerifyOpenreviewPdf: (vaultPath: string, path: string, options?: InvokeOptions) => typedError<OpenReviewPdfVerification, ErrorBody_Serialize>(__TAURI_INVOKE("paper_verify_openreview_pdf", { vaultPath, path }, options)),
 	/**
@@ -6338,6 +6339,22 @@ export type OpenInTerminalResult = {
 	cwd: string,
 };
 
+export type OpenReviewCandidate = OpenReviewCandidate_Serialize | OpenReviewCandidate_Deserialize;
+
+export type OpenReviewCandidate_Deserialize = {
+	url: string,
+	title: string,
+	authors: string[],
+	venue?: string | null,
+};
+
+export type OpenReviewCandidate_Serialize = {
+	url: string,
+	title: string,
+	authors: string[],
+	venue: string | null,
+};
+
 export type OpenReviewForum = OpenReviewForum_Serialize | OpenReviewForum_Deserialize;
 
 export type OpenReviewForum_Deserialize = {
@@ -6398,6 +6415,18 @@ export type OpenReviewPdfIssue = "verificationRequired" | "rateLimited" | "netwo
 export type OpenReviewPdfVerification = {
 	verified: boolean,
 	url: string,
+};
+
+export type OpenReviewSearchPage = OpenReviewSearchPage_Serialize | OpenReviewSearchPage_Deserialize;
+
+export type OpenReviewSearchPage_Deserialize = {
+	candidates: OpenReviewCandidate_Deserialize[],
+	nextOffset?: number | null,
+};
+
+export type OpenReviewSearchPage_Serialize = {
+	candidates: OpenReviewCandidate_Serialize[],
+	nextOffset: number | null,
 };
 
 export type OpenWithApp = OpenWithApp_Serialize | OpenWithApp_Deserialize;

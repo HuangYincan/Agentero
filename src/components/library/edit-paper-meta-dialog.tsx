@@ -1,6 +1,7 @@
-import { ChevronDown, RefreshCw } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { ChevronDown, RefreshCw, Search, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { OpenReviewPicker } from "@/components/paper/openreview-picker";
 import { Button } from "@/components/ui/button";
 import {
 	Collapsible,
@@ -112,6 +113,21 @@ export function EditPaperMetaDialog({
 	const [initial, setInitial] = useState<Draft | null>(null);
 	const [draft, setDraft] = useState<Draft | null>(null);
 	const [moreOpen, setMoreOpen] = useState(false);
+	const [findReviews, setFindReviews] = useState(false);
+	const picker = useRef<HTMLDivElement>(null);
+	const forumInput = useRef<HTMLInputElement>(null);
+	// The picker expands below the last field. Keep its controls and first
+	// results visible without scrolling the dialog header and footer away.
+	useEffect(() => {
+		const field = picker.current;
+		if (!findReviews || !field) return;
+		const reveal = () => field.scrollIntoView({ block: "nearest" });
+		reveal();
+		if (typeof ResizeObserver === "undefined") return;
+		const observer = new ResizeObserver(reveal);
+		observer.observe(field);
+		return () => observer.disconnect();
+	}, [findReviews]);
 	const [saving, setSaving] = useState(false);
 	const [refreshing, setRefreshing] = useState(false);
 	const [refreshError, setRefreshError] = useState(false);
@@ -124,6 +140,7 @@ export function EditPaperMetaDialog({
 		setInitial(next);
 		setDraft(next);
 		setMoreOpen(false);
+		setFindReviews(false);
 		setSaving(false);
 		setRefreshing(false);
 		setRefreshError(false);
@@ -196,6 +213,9 @@ export function EditPaperMetaDialog({
 		return null;
 	}
 
+	const searchLabel = t(
+		findReviews ? "openReviewDiscovery.hideSearch" : "openReviewDiscovery.find",
+	);
 	const field = (
 		key: keyof Draft,
 		label: string,
@@ -341,14 +361,48 @@ export function EditPaperMetaDialog({
 								inputMode: "url",
 								placeholder: "https://github.com/owner/repo",
 							})}
-							{field(
-								"openreviewUrl",
-								t("paperInfo.editMeta.fieldOpenreviewUrl"),
-								{
-									className: "font-mono text-xs",
-									inputMode: "url",
-									placeholder: "https://openreview.net/forum?id=…",
-								},
+							<div className="relative">
+								{field(
+									"openreviewUrl",
+									t("paperInfo.editMeta.fieldOpenreviewUrl"),
+									{
+										ref: forumInput,
+										className: "pr-9 font-mono text-xs",
+										inputMode: "url",
+										placeholder: "https://openreview.net/forum?id=…",
+									},
+								)}
+								<Button
+									type="button"
+									variant="ghost"
+									size="icon-xs"
+									className="openreview-action absolute right-1 bottom-1 text-muted-foreground"
+									disabled={saving}
+									aria-label={searchLabel}
+									title={searchLabel}
+									aria-expanded={findReviews}
+									onClick={() => setFindReviews(!findReviews)}
+								>
+									{findReviews ? <X aria-hidden /> : <Search aria-hidden />}
+								</Button>
+							</div>
+							{findReviews && !saving && (
+								<div ref={picker} className="flex max-h-80 flex-col">
+									<OpenReviewPicker
+										draft
+										hints={{
+											title: draft.title,
+											authors: draft.authors.split("\n"),
+											publication: draft.publication,
+											year: Number(draft.date.slice(0, 4)) || null,
+										}}
+										onSelect={({ url }) => {
+											set("openreviewUrl", url);
+											forumInput.current?.focus({ preventScroll: true });
+											setFindReviews(false);
+										}}
+									/>
+								</div>
 							)}
 						</CollapsibleContent>
 					</Collapsible>
