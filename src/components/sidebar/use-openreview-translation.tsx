@@ -75,7 +75,7 @@ export function useOpenReviewTranslation(url: string) {
 		>
 			<DialogContent
 				aria-describedby={undefined}
-				className="flex! max-h-[82vh] min-h-0 flex-col gap-3 overflow-hidden sm:max-w-xl"
+				className="flex! max-h-[82vh] min-h-0 flex-col gap-3 overflow-hidden bg-popover sm:max-w-xl"
 				onCloseAutoFocus={(event) => {
 					if (selection.trigger?.isConnected) {
 						event.preventDefault();
