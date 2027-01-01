@@ -97,6 +97,7 @@ type LibraryTableHeaderProps = {
 	/** Publication sync (metadata + Host tag/metrics projection). */
 	canSyncPublication: boolean;
 	onSyncPublication: () => void;
+	onFilterReviews?: () => void;
 	/** Batch citation-count refresh for papers in scope. */
 	canRefreshCitations: boolean;
 	onRefreshCitations: () => void;
@@ -144,6 +145,7 @@ export const LibraryTableHeader = memo(function LibraryTableHeader({
 	onInputChange,
 	canSyncPublication,
 	onSyncPublication,
+	onFilterReviews,
 	canRefreshCitations,
 	onRefreshCitations,
 	easyScholarRanks,
@@ -739,6 +741,15 @@ export const LibraryTableHeader = memo(function LibraryTableHeader({
 									) : null}
 									{isPublication ? (
 										<>
+											{onFilterReviews && (
+												<>
+													<ContextMenuItem onSelect={onFilterReviews}>
+														<ListFilter className="size-3.5" aria-hidden />
+														{t("openReviewDiscovery.filter")}
+													</ContextMenuItem>
+													<ContextMenuSeparator />
+												</>
+											)}
 											<ContextMenuLabel>
 												{t("papersLibrary.venueMetricsTitle")}
 											</ContextMenuLabel>

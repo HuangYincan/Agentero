@@ -1,3 +1,4 @@
+import { X } from "lucide-react";
 import {
 	createContext,
 	useCallback,
@@ -5,13 +6,30 @@ import {
 	useMemo,
 	useState,
 } from "react";
+import { useTranslation } from "react-i18next";
 import { OpenReviewBadge } from "@/components/paper/openreview-badge";
 import { OpenReviewDialog } from "@/components/paper/openreview-discovery";
+import { ReviewFilterFields } from "@/components/paper/openreview-filters";
+import { Button } from "@/components/ui/button";
+import {
+	Dialog,
+	DialogContent,
+	DialogFooter,
+	DialogHeader,
+	DialogTitle,
+} from "@/components/ui/dialog";
 import { useOpenReviewIndex } from "@/hooks/use-openreview-index";
+import { useOverlayRegistration } from "@/hooks/use-overlay-registration";
 import { matchesVault } from "@/lib/core/path";
 import { setEditMetaDraft } from "@/lib/paper/library-store";
 import { canCheckOpenReview } from "@/lib/paper/openreview-backfill";
-import type { ReviewListing } from "@/lib/paper/openreview-discovery";
+import {
+	filteringReviews,
+	matchesReviewFilter,
+	NO_REVIEW_FILTER,
+	type ReviewFilter,
+	type ReviewListing,
+} from "@/lib/paper/openreview-discovery";
 import type { PaperMetadata } from "@/lib/paper/types";
 import { isRemoteVaultHandle } from "@/lib/vault/remote/remote-vault";
 
@@ -43,12 +61,104 @@ export function LibraryReviewBadge({
 	);
 }
 
+function ReviewFilterDialog({
+	listings,
+	filter,
+	onApply,
+	close,
+}: {
+	listings: ReadonlyMap<string, ReviewListing>;
+	filter: ReviewFilter;
+	onApply: (filter: ReviewFilter) => void;
+	close: () => void;
+}) {
+	const { t } = useTranslation("sidebar", { keyPrefix: "openReviewDiscovery" });
+	const [draft, setDraft] = useState(filter);
+	useOverlayRegistration("library-review-filter", true, close);
+	return (
+		<Dialog
+			open
+			onOpenChange={(open) => {
+				if (!open) close();
+			}}
+		>
+			<DialogContent
+				aria-describedby={undefined}
+				className="max-h-[85vh] overflow-y-auto"
+			>
+				<DialogHeader>
+					<DialogTitle>{t("filter")}</DialogTitle>
+				</DialogHeader>
+				<ReviewFilterFields
+					rows={[...listings.values()]}
+					filter={draft}
+					onChange={setDraft}
+				/>
+				<DialogFooter>
+					<Button
+						type="button"
+						variant="ghost"
+						className="openreview-action"
+						disabled={!filteringReviews(draft)}
+						onClick={() => setDraft(NO_REVIEW_FILTER)}
+					>
+						{t("clear")}
+					</Button>
+					<Button type="button" onClick={() => onApply(draft)}>
+						{t("apply")}
+					</Button>
+				</DialogFooter>
+			</DialogContent>
+		</Dialog>
+	);
+}
+
+function ActiveReviewFilter({
+	filter,
+	onClear,
+}: {
+	filter: ReviewFilter;
+	onClear: () => void;
+}) {
+	const { t } = useTranslation("sidebar", { keyPrefix: "openReviewDiscovery" });
+	const summary = [
+		filter.status !== "all" && t(filter.status),
+		filter.venue,
+		filter.year,
+		filter.outcome !== "all" && t(filter.outcome),
+	]
+		.filter(Boolean)
+		.join(" · ");
+	const label = t("clearReviewFilter", { summary });
+	return (
+		<Button
+			type="button"
+			size="xs"
+			variant="secondary"
+			className="min-w-0 max-w-48"
+			title={label}
+			aria-label={label}
+			onClick={onClear}
+		>
+			<span className="truncate">{summary}</span>
+			<X aria-hidden />
+		</Button>
+	);
+}
+
 export function useLibraryReviews(
 	vaultPath: string | null,
 	papers: PaperMetadata[],
 ) {
 	const local = vaultPath && !isRemoteVaultHandle(vaultPath) ? vaultPath : null;
 	const listings = useOpenReviewIndex(local, papers);
+	const [state, setState] = useState<{
+		vault: string | null;
+		filter: ReviewFilter;
+	}>({ vault: local, filter: NO_REVIEW_FILTER });
+	const filter = matchesVault(local, state.vault)
+		? state.filter
+		: NO_REVIEW_FILTER;
 	const [target, setTarget] = useState<{
 		vault: string;
 		paper: PaperMetadata;
@@ -74,10 +184,41 @@ export function useLibraryReviews(
 		() => (local ? { listings, open } : null),
 		[local, listings, open],
 	);
+	const active = !!local && filteringReviews(filter);
+	const matches = useCallback(
+		(paper: PaperMetadata) => {
+			const row = listings.get(paper.path);
+			return !!row && matchesReviewFilter(row, filter);
+		},
+		[filter, listings],
+	);
+	const [filterVault, setFilterVault] = useState<string | null>(null);
+	const showFilters = local ? () => setFilterVault(local) : undefined;
+	function apply(filter: ReviewFilter) {
+		setState({ vault: local, filter });
+		setFilterVault(null);
+	}
 	const listing = target && listings.get(target.paper.path);
 	return {
 		context,
+		active,
+		matches,
 		open,
+		showFilters,
+		activeFilter: active && (
+			<ActiveReviewFilter
+				filter={filter}
+				onClear={() => apply(NO_REVIEW_FILTER)}
+			/>
+		),
+		filters: local && matchesVault(local, filterVault) && (
+			<ReviewFilterDialog
+				listings={listings}
+				filter={filter}
+				onApply={apply}
+				close={() => setFilterVault(null)}
+			/>
+		),
 		dialog: target && matchesVault(local, target.vault) && listing && (
 			<OpenReviewDialog
 				key={target.instance}
