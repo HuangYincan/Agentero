@@ -775,12 +775,19 @@ pub fn apply_probe_fields(record: &mut PaperRecord, probe: &PdfIdentProbe, meta_
             *slot = Some(v.to_string());
         }
     }
-    if let Some(title) = probe
+    let title = probe
         .title
         .as_deref()
         .map(str::trim)
-        .filter(|t| !t.is_empty())
-    {
+        .filter(|t| !t.is_empty());
+    // An identifier can justify a rename without resolving a title. The
+    // remaining filename must not become a recognized paper title.
+    let unresolved = title.is_none()
+        && matches!(
+            record.meta_source.as_deref(),
+            Some("local" | "local-unresolved")
+        );
+    if let Some(title) = title {
         record.title = title.to_string();
     }
     if !probe.authors.is_empty() {
@@ -797,7 +804,14 @@ pub fn apply_probe_fields(record: &mut PaperRecord, probe: &PdfIdentProbe, meta_
     take(&mut record.issue, &probe.issue);
     take(&mut record.pages, &probe.pages);
     take(&mut record.publisher, &probe.publisher);
-    record.meta_source = Some(meta_source.to_string());
+    record.meta_source = Some(
+        if unresolved {
+            "local-unresolved"
+        } else {
+            meta_source
+        }
+        .to_string(),
+    );
     record.updated_at = crate::time::now_rfc3339_millis();
 }
 

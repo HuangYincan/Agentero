@@ -126,6 +126,7 @@ function samePapers(a: PaperLibraryRow[], b: PaperLibraryRow[]): boolean {
 			x.added_at !== y.added_at ||
 			x.status !== y.status ||
 			x.meta_source !== y.meta_source ||
+			x.zotero_item_type !== y.zotero_item_type ||
 			x.updated_at !== y.updated_at ||
 			x.is_read !== y.is_read ||
 			x.has_pdf !== y.has_pdf ||

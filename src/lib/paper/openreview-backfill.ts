@@ -39,6 +39,29 @@ export function canCheckOpenReview(paper: PaperMetadata) {
 	);
 }
 
+// Recheck provenance when the job runs. A catalog refresh or a delayed
+// import can replace a paper after the original selection was queued.
+export function canCheckReviewOnImport(
+	paper: PaperMetadata,
+	since: number | null,
+) {
+	const source = paper.meta_source?.trim();
+	return (
+		!!since &&
+		Date.parse(paper.added_at) >= since &&
+		paper.status !== "failed" &&
+		!!source &&
+		source !== "local" &&
+		source !== "local-unresolved" &&
+		source !== "webpage" &&
+		paper.zotero_item_type !== "webpage" &&
+		!/^(?:[a-z][\w+.-]*:\/\/|[a-z]:[\\/]|[\\/])/i.test(
+			paper.title?.trim() ?? "",
+		) &&
+		canCheckOpenReview(paper)
+	);
+}
+
 export async function checkPaperReviews(
 	vaultPath: string,
 	targets: readonly PaperMetadata[],
@@ -50,7 +73,10 @@ export async function checkPaperReviews(
 		isRemoteVaultHandle(vaultPath)
 	)
 		return false;
-	const papers = targets.filter(canCheckOpenReview);
+	const optedInAt = automatic ? reviewOnImportSince(vaultPath) : null;
+	const papers = automatic
+		? targets.filter((paper) => canCheckReviewOnImport(paper, optedInAt))
+		: targets.filter(canCheckOpenReview);
 	if (!papers.length) return false;
 	try {
 		await enqueueTask({
@@ -59,7 +85,7 @@ export async function checkPaperReviews(
 			params: {
 				mode: "openreview",
 				automatic,
-				...(automatic ? { optedInAt: reviewOnImportSince(vaultPath) } : {}),
+				...(automatic ? { optedInAt } : {}),
 				papers: papers.map((p) => ({ path: p.path, key: reviewKey(p) })),
 			},
 		});
@@ -72,11 +98,15 @@ export async function checkPaperReviews(
 	}
 }
 
-function currentPaper(path: string, key: string) {
+function currentPaper(path: string, key: string, since?: number) {
 	const paper = libraryStore
 		.getState()
 		.paperMetaByRelPath.get(normalizeRelPaperPath(path));
-	return paper && reviewKey(paper) === key && canCheckOpenReview(paper)
+	return paper &&
+		reviewKey(paper) === key &&
+		(since === undefined
+			? canCheckOpenReview(paper)
+			: canCheckReviewOnImport(paper, since))
 		? paper
 		: undefined;
 }
@@ -112,6 +142,7 @@ export async function runOpenReviewJob(ctx: TaskExecutorContext) {
 		)
 			throw new BackgroundTaskCancelledError();
 	};
+	const since = params.automatic ? params.optedInAt : undefined;
 	const stats = {
 		current: 0,
 		total: papers.length,
@@ -132,7 +163,7 @@ export async function runOpenReviewJob(ctx: TaskExecutorContext) {
 	await report();
 	for (const { path, key } of papers) {
 		guard();
-		const paper = currentPaper(path, key);
+		const paper = currentPaper(path, key, since);
 		if (paper) {
 			const url = paperForum(paper);
 			try {
@@ -141,7 +172,7 @@ export async function runOpenReviewJob(ctx: TaskExecutorContext) {
 						commands.paperOpenreviewReviews(url, "open", { vaultPath, path }),
 					);
 					guard();
-					if (currentPaper(path, key)) {
+					if (currentPaper(path, key, since)) {
 						publishPaperReviews(vaultPath, paper, {
 							summary: summarizeForum(forum),
 							persisted: !!cachePath,
@@ -155,7 +186,7 @@ export async function runOpenReviewJob(ctx: TaskExecutorContext) {
 						group: "",
 					});
 					guard();
-					if (currentPaper(path, key)) {
+					if (currentPaper(path, key, since)) {
 						const candidates = rankCandidates(paper, page.candidates, true);
 						publishPaperReviews(vaultPath, paper, { candidates });
 						if (candidates.length) stats.matches++;
@@ -164,7 +195,7 @@ export async function runOpenReviewJob(ctx: TaskExecutorContext) {
 			} catch (error) {
 				guard();
 				const reason = reviewFailure(error);
-				if (url && currentPaper(path, key))
+				if (url && currentPaper(path, key, since))
 					publishPaperReviews(vaultPath, paper, { problem: reason });
 				if (reason === "rateLimited")
 					throw new Error(
