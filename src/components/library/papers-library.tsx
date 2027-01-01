@@ -1487,9 +1487,7 @@ export function PapersLibrary({
 							disabled={!scopedPapers.length}
 							onSelect={() =>
 								reviews.check(
-									filtering || readingFilter !== "all"
-										? rows.map((row) => row.paper)
-										: scopedPapers,
+									filtering ? rows.map((row) => row.paper) : scopedPapers,
 									false,
 								)
 							}
@@ -2006,7 +2004,9 @@ export function PapersLibrary({
 					selectedKeys={selectedKeys}
 					onOpenPaper={openPaperFromRow}
 					onOpenReview={reviews.open}
-					onCheckReviews={() => reviews.check(collectActionPapers(), true)}
+					onCheckReviews={() =>
+						reviews.check(selectionRef.current.papers, true)
+					}
 					onRefreshMetadata={handleRefreshPaperMetadata}
 					onCopyCitation={
 						vaultPath && isTauri()
