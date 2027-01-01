@@ -41,6 +41,7 @@ export function OpenReviewChatButton({ forum }: { forum: OpenReviewForum }) {
 			type="button"
 			data-review-chat=""
 			variant="ghost"
+			className="openreview-action"
 			size="xs"
 			title={t("addDiscussion")}
 			onClick={() => addSelectionToChat(openReviewQuote(forum, undefined, t))}
