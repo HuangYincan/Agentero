@@ -12,6 +12,8 @@ mod cookie_native;
 #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 mod cookie_store;
 #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+mod overlay;
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 mod screenshot_native;
 
 #[derive(Debug, Clone, Copy, Deserialize, specta::Type)]
@@ -22,12 +24,21 @@ pub struct SidebarBrowserBounds {
     height: f64,
 }
 
+#[derive(Debug, Clone, Copy, Deserialize, specta::Type)]
+pub struct SidebarBrowserOverlay {
+    bounds: SidebarBrowserBounds,
+    radius: f64,
+}
+
 #[derive(Deserialize, specta::Type)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum SidebarBrowserCommand {
     Show {
         url: String,
         bounds: SidebarBrowserBounds,
+    },
+    SetOverlays {
+        overlays: Vec<SidebarBrowserOverlay>,
     },
     Hide,
     Close,
@@ -51,6 +62,8 @@ pub struct SidebarBrowserState {
     loading: bool,
     can_go_back: bool,
     can_go_forward: bool,
+    focused: bool,
+    clipped: bool,
 }
 
 #[cfg(any(test, target_os = "macos", target_os = "windows", target_os = "linux"))]
@@ -149,6 +162,8 @@ fn normalize_snapshot(
         loading,
         can_go_back,
         can_go_forward,
+        focused: false,
+        clipped: false,
     }
 }
 
@@ -167,6 +182,7 @@ trait BrowserSurface {
     fn go_back(&self) -> Result<(), String>;
     fn go_forward(&self) -> Result<(), String>;
     fn set_bounds(&self, rect: ValidatedBounds) -> Result<(), String>;
+    fn set_overlays(&self, overlays: &[SidebarBrowserOverlay]) -> Result<(), String>;
     fn set_visible(&self, visible: bool) -> Result<(), String>;
     fn snapshot(&self) -> SidebarBrowserState;
 }
@@ -205,6 +221,8 @@ impl<V: BrowserSurface> ViewEntry<V> {
                 loading: false,
                 can_go_back: false,
                 can_go_forward: false,
+                focused: false,
+                clipped: false,
             },
         }
     }
@@ -327,6 +345,23 @@ impl<V: BrowserSurface> BrowserRegistry<V> {
                     return Ok(None);
                 };
                 match other {
+                    SidebarBrowserCommand::SetOverlays { overlays } => {
+                        if overlays.len() > 16 {
+                            return Err("Too many browser overlays".into());
+                        }
+                        if let Some(view) = entry.view.as_ref().filter(|_| entry.visible) {
+                            for overlay in &overlays {
+                                let rect = validate_bounds(overlay.bounds)?;
+                                if !(0.0..=rect.width.min(rect.height) / 2.0)
+                                    .contains(&overlay.radius)
+                                {
+                                    return Err("Invalid browser overlay radius".into());
+                                }
+                            }
+                            view.set_overlays(&overlays)?;
+                        }
+                        None
+                    }
                     SidebarBrowserCommand::Hide => {
                         if entry.visible {
                             entry.hide(now)?;
@@ -454,23 +489,43 @@ pub async fn sidebar_browser_command(
 ) -> Result<Option<SidebarBrowserState>, crate::core::error::CommandError> {
     #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
     {
-        let mut state = cookie_store::STATE.lock().await;
+        // Clipping touches no credential state and must keep following the
+        // portal even while another window imports cookies.
+        if matches!(command, SidebarBrowserCommand::SetOverlays { .. }) {
+            return apply_browser_native(&window, view_id, command)
+                .await
+                .map_err(Into::into);
+        }
+        let leaving = matches!(
+            command,
+            SidebarBrowserCommand::Hide | SidebarBrowserCommand::Close
+        );
+        let mut state = match cookie_store::STATE.try_lock() {
+            Ok(state) => state,
+            Err(_) => {
+                if leaving {
+                    // Take the native child off screen immediately. Replay the
+                    // requested operation under the lock because a concurrent
+                    // reset can recreate the view while we wait.
+                    apply_browser_native(&window, view_id.clone(), SidebarBrowserCommand::Hide)
+                        .await?;
+                }
+                cookie_store::STATE.lock().await
+            }
+        };
         if matches!(command, SidebarBrowserCommand::Show { .. }) {
             cookie_commands::desktop::ready(&window, &mut state).await?;
         }
-        if matches!(
-            command,
-            SidebarBrowserCommand::Read
-                | SidebarBrowserCommand::Hide
-                | SidebarBrowserCommand::Close
-        ) {
+        let sync = leaving || matches!(command, SidebarBrowserCommand::Read);
+        // The shared session anchor outlives a tab. Persist after hiding or
+        // closing it so a failed save cannot leave it on top of a dialog.
+        let result = apply_browser_native(&window, view_id, command).await?;
+        if sync {
             if let Some(store) = state.as_mut() {
                 cookie_commands::desktop::sync_if_ready(&window, store).await?;
             }
         }
-        apply_browser_native(&window, view_id, command)
-            .await
-            .map_err(Into::into)
+        Ok(result)
     }
     #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
     {
@@ -634,6 +689,9 @@ mod native {
 
     struct BrowserView {
         webview: Rc<WebView>,
+        #[cfg(target_os = "macos")]
+        overlay_host: overlay::Host,
+        clipped: Cell<bool>,
         status: Arc<Mutex<PageStatus>>,
         visible: Cell<bool>,
         bounds: Cell<ValidatedBounds>,
@@ -721,9 +779,28 @@ mod native {
             Ok(())
         }
 
+        fn set_overlays(&self, overlays: &[SidebarBrowserOverlay]) -> Result<(), String> {
+            #[cfg(target_os = "macos")]
+            self.overlay_host.set(&self.webview, overlays)?;
+            #[cfg(not(target_os = "macos"))]
+            overlay::set(&self.webview, self.bounds.get(), overlays)?;
+            self.clipped.set(!overlays.is_empty());
+            Ok(())
+        }
+
         fn set_visible(&self, visible: bool) -> Result<(), String> {
             if self.visible.get() == visible {
                 return Ok(());
+            }
+            if self.clipped.get() {
+                // A failed region update must not keep the page above a modal
+                // or the next tab. Leave the flag set and retry before showing.
+                if let Err(error) = self.set_overlays(&[]) {
+                    if visible {
+                        return Err(error);
+                    }
+                    log::warn!("Could not clear hidden browser overlays: {error}");
+                }
             }
             if !visible {
                 cancel_selection(&self.selection, None);
@@ -744,13 +821,16 @@ mod native {
                     (status.title.clone(), status.loading)
                 }
             };
-            normalize_snapshot(
+            let mut state = normalize_snapshot(
                 self.webview.url().ok(),
                 &title,
                 loading,
                 self.webview.can_go_back().unwrap_or(false),
                 self.webview.can_go_forward().unwrap_or(false),
-            )
+            );
+            state.focused = platform::is_view_focused(&self.webview);
+            state.clipped = self.clipped.get();
+            state
         }
     }
 
@@ -985,6 +1065,9 @@ mod native {
         #[cfg(not(target_os = "windows"))]
         let webview = platform::build_webview(window, builder)?;
         Ok(BrowserView {
+            #[cfg(target_os = "macos")]
+            overlay_host: overlay::Host::new(&webview)?,
+            clipped: Cell::new(false),
             webview: Rc::new(webview),
             status,
             visible: Cell::new(false),
@@ -1671,6 +1754,10 @@ mod tests {
 
         fn set_bounds(&self, rect: ValidatedBounds) -> Result<(), String> {
             self.state.borrow_mut().bounds = Some(rect);
+            Ok(())
+        }
+
+        fn set_overlays(&self, _overlays: &[SidebarBrowserOverlay]) -> Result<(), String> {
             Ok(())
         }
 
