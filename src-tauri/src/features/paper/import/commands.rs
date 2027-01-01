@@ -5,7 +5,7 @@ use crate::core::fs::resolve_vault;
 use crate::core::log_util::{trunc, OpTimer};
 use crate::core::remote::parse_remote_handle;
 use crate::core::vault_session::{holder_key, VaultHolders};
-use crate::features::paper::catalog::commands::PaperOpenBundleArgs;
+use crate::features::paper::catalog::commands::{emit_catalog_changed, CatalogChangeKind};
 use crate::features::paper::catalog::papers::PaperRecord;
 use crate::features::paper::catalog::CapsCache;
 use crate::features::paper::import::openreview::reviews;
@@ -20,7 +20,19 @@ use crate::features::paper::scholar_api::sources::semantic_scholar::{
 };
 use serde::Deserialize;
 use std::sync::Arc;
-use tauri::State;
+use tauri::{Manager, State};
+
+async fn held_local_vault(
+    window: &tauri::Window,
+    holders: &VaultHolders,
+    vault_path: &str,
+) -> Option<std::path::PathBuf> {
+    if parse_remote_handle(vault_path).is_some() {
+        return None;
+    }
+    let key = holder_key(vault_path).await;
+    holders.holds(&key, window.label()).then(|| key.into())
+}
 
 #[tauri::command]
 pub async fn paper_openreview_search(
@@ -34,6 +46,53 @@ pub async fn paper_openreview_search(
         .map_err(Into::into)
 }
 
+#[tauri::command]
+pub async fn paper_openreview_link(
+    window: tauri::Window,
+    holders: State<'_, VaultHolders>,
+    vault_path: String,
+    choice: reviews::library::OpenReviewLink,
+) -> Result<PaperRecord, CommandError> {
+    let vault = held_local_vault(&window, &holders, &vault_path)
+        .await
+        .ok_or("This window no longer holds the local library")?;
+    crate::core::blocking::run_blocking(move || {
+        let result = reviews::library::link(&vault, choice).map_err(Into::into);
+        emit_catalog_changed(
+            window.app_handle(),
+            &vault_path,
+            CatalogChangeKind::Papers,
+            result.is_ok().then(|| window.label()),
+        );
+        result
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn paper_openreview_summaries(
+    window: tauri::Window,
+    holders: State<'_, VaultHolders>,
+    vault_path: String,
+    paths: Vec<String>,
+) -> Result<Vec<reviews::library::OpenReviewSummary>, CommandError> {
+    let Some(vault) = held_local_vault(&window, &holders, &vault_path).await else {
+        return Ok(Vec::new());
+    };
+    crate::core::blocking::run_blocking(move || {
+        reviews::library::cached_summaries(&vault, paths).map_err(Into::into)
+    })
+    .await
+}
+
+#[derive(Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct OpenReviewReadArgs {
+    vault_path: String,
+    /// No file destination until an unowned submission is imported.
+    path: Option<String>,
+}
+
 /// Read public notes. Only a local paper in this window's vault can own a cache.
 #[tauri::command]
 pub async fn paper_openreview_reviews(
@@ -41,15 +100,15 @@ pub async fn paper_openreview_reviews(
     holders: State<'_, VaultHolders>,
     forum_url: String,
     action: reviews::OpenReviewAction,
-    paper: Option<PaperOpenBundleArgs>,
+    paper: Option<OpenReviewReadArgs>,
 ) -> Result<reviews::OpenReviewResult, CommandError> {
     let location = match paper {
-        Some(paper) if parse_remote_handle(&paper.vault_path).is_none() => {
-            let key = holder_key(&paper.vault_path).await;
-            holders
-                .holds(&key, window.label())
-                .then(|| (key.into(), paper.path))
-        }
+        Some(paper) => held_local_vault(&window, &holders, &paper.vault_path)
+            .await
+            .map(|vault| reviews::ReviewLocation {
+                vault,
+                path: paper.path,
+            }),
         _ => None,
     };
     reviews::fetch(&forum_url, action, location)

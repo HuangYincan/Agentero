@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, Mutex};
 
 mod legacy;
+pub(super) mod preview;
 
 const MAX_BYTES: u64 = 2 * 1024 * 1024;
 const CACHE_FILE: &str = "openreview/reviews.json";
@@ -269,12 +270,7 @@ pub(super) async fn load(
     let forum = match fetch.await {
         Ok(forum) => forum,
         Err(error) => {
-            if matches!(
-                error.code(),
-                "openreview_not_public"
-                    | "openreview_access_required"
-                    | "openreview_verification_required"
-            ) {
+            if super::invalidates_snapshot(&error) {
                 let _ = tokio::task::spawn_blocking(move || {
                     legacy::retire(&cache.id);
                     cache.with_file(false, |path| {

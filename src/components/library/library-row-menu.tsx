@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import type { MouseEvent as ReactMouseEvent, ReactNode } from "react";
 import { createContext, useContext, useState } from "react";
+import { OpenReviewIcon } from "@/components/icons/paper-service-icons";
 import { usePaperCompletionActions } from "@/components/library/hooks/use-paper-completion-actions";
 import {
 	type CellT,
@@ -58,6 +59,7 @@ import {
 } from "@/lib/paper/export-prefs";
 import { downloadLibraryPaper } from "@/lib/paper/library-actions";
 import { setEditMetaDraft } from "@/lib/paper/library-store";
+import { paperForum } from "@/lib/paper/openreview-discovery";
 import { notifyError } from "@/lib/platform/notify";
 import type { MenuContext } from "@/lib/shell/commands/menu-contributions";
 import {
@@ -130,6 +132,7 @@ export type LibraryRowMenuProps = {
 	canEditMeta: boolean;
 	selectedKeys: ReadonlySet<string>;
 	onOpenPaper: (paper: PaperMetadata) => void;
+	onOpenReview?: (paper: PaperMetadata) => void;
 	onRefreshMetadata?: (paper: PaperMetadata) => void;
 	onReanalyzeLayout?: (papers: PaperLibraryRow[]) => void;
 	/** Batch actions shared with the floating selection bar. */
@@ -281,6 +284,7 @@ export function LibraryPaperMenuItems({
 		canEditMeta,
 		selectedKeys,
 		onOpenPaper,
+		onOpenReview,
 		onRefreshMetadata,
 		onReanalyzeLayout,
 		onAddToChat,
@@ -376,6 +380,7 @@ export function LibraryPaperMenuItems({
 	const recapturing = recapturingKeys.has(key);
 	const p = row.paper;
 	const absPath = paperAbsPath(p, vaultPath);
+	const forum = paperForum(p);
 	return (
 		<>
 			<Item onSelect={() => onOpenPaper(p)}>
@@ -392,6 +397,16 @@ export function LibraryPaperMenuItems({
 				<Item onSelect={() => setEditMetaDraft(p)}>
 					<Pencil className="size-3.5" />
 					{t("papersLibrary.rowEditMeta")}
+				</Item>
+			) : null}
+			{canEditMeta && onOpenReview && (forum || !p.openreview_url?.trim()) ? (
+				<Item onSelect={() => onOpenReview(p)}>
+					<OpenReviewIcon monochrome className="size-3.5" />
+					{t(
+						forum
+							? "openReviewDiscovery.reviewDialog"
+							: "openReviewDiscovery.find",
+					)}
 				</Item>
 			) : null}
 			{canEditMeta &&

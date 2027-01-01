@@ -5,7 +5,6 @@ import { openReviewInSidebar } from "@/components/sidebar/openreview-link";
 import { OpenReviewRow } from "@/components/sidebar/openreview-row";
 import { Button } from "@/components/ui/button";
 import {
-	commands,
 	events,
 	type OpenReviewAction,
 	type OpenReviewForum,
@@ -14,56 +13,40 @@ import {
 import { useTauriEvent } from "@/hooks/use-tauri-event";
 import type { PaperMetadata } from "@/lib/paper";
 import { openReviewThreads } from "@/lib/paper/openreview";
-import { type ApiError, callCommand } from "@/lib/platform/ipc";
+import {
+	indexReviewResult,
+	type ReviewListener,
+	type ReviewState,
+	readReview,
+} from "@/lib/paper/openreview-reader";
 import { notifyError } from "@/lib/platform/notify";
-import { isRemoteVaultHandle } from "@/lib/vault/remote/remote-vault";
 import { supportsSidebarBrowser } from "@/lib/web-view/sidebar-browser-url";
 import { revealFilePath } from "@/lib/workspace/file-path-actions";
-
-type ReviewState = { url: string; paperKey: string } & (
-	| { status: "loading" }
-	| {
-			verificationAtStart: number;
-			status:
-				| "verification"
-				| "accessRequired"
-				| "notPublic"
-				| "rateLimited"
-				| "failed";
-	  }
-	| ({
-			status: "ready";
-			revision: number;
-			refreshing?: boolean;
-			refreshError?: "failed" | "rateLimited";
-	  } & OpenReviewResult)
-);
-
-function reviewFailure(error: unknown) {
-	switch ((error as ApiError)?.code) {
-		case "openreview_verification_required":
-			return "verification";
-		case "openreview_access_required":
-			return "accessRequired";
-		case "openreview_not_public":
-			return "notPublic";
-		case "openreview_rate_limited":
-			return "rateLimited";
-		default:
-			return "failed";
-	}
-}
 
 export function useOpenReview(
 	url: string | null,
 	vaultPath: string | null,
 	meta: PaperMetadata | null,
+	preview?: OpenReviewResult,
+	onResult?: ReviewListener,
 ) {
 	// Two papers can share a forum, including across vaults. Never use a
 	// logical paper ID as a filesystem path.
 	const paperKey = `${vaultPath ?? ""}\0${meta?.path || meta?.id || ""}`;
 	const { t } = useTranslation("sidebar", { keyPrefix: "paperInfo.reviews" });
-	const [state, setState] = useState<ReviewState | null>(null);
+	const [state, setState] = useState<ReviewState | null>(() =>
+		url && preview?.forum.url === url
+			? {
+					url,
+					paperKey,
+					status: "ready",
+					revision: 1,
+					forum: preview.forum,
+					cached: preview.cached,
+					cachePath: preview.cachePath ?? null,
+				}
+			: null,
+	);
 	const [verification, setVerification] = useState(0);
 	const current =
 		state?.url === url && state.paperKey === paperKey ? state : null;
@@ -91,6 +74,9 @@ export function useOpenReview(
 		);
 	}, [url, paperKey]);
 
+	const indexResult = useEffectEvent((result: ReviewState | null) =>
+		indexReviewResult(result, vaultPath, meta, onResult),
+	);
 	const reportFailure = useEffectEvent((state: ReviewState | null) => {
 		if (state?.status === "failed") notifyError(t("failed"));
 		if (state?.status === "ready" && state.refreshError) {
@@ -101,6 +87,7 @@ export function useOpenReview(
 	});
 	useEffect(() => {
 		reportFailure(current);
+		indexResult(current);
 	}, [current]);
 
 	// Fetch only on a user action. Ignore a late result after a switch, close
@@ -113,33 +100,15 @@ export function useOpenReview(
 			? { ...last, refreshing: true, refreshError: undefined }
 			: { url, paperKey, status: "loading" };
 		setState(pending);
-		let result: ReviewState;
-		try {
-			const snapshot = await callCommand(() =>
-				commands.paperOpenreviewReviews(
-					url,
-					action,
-					vaultPath && meta?.path && !isRemoteVaultHandle(vaultPath)
-						? { vaultPath, path: meta.path }
-						: null,
-				),
-			);
-			result = {
-				url,
-				paperKey,
-				status: "ready",
-				revision: (last?.revision ?? 0) + 1,
-				...snapshot,
-			};
-		} catch (error) {
-			const status = reviewFailure(error);
-			// Keep the expanded discussion after network errors, but never
-			// keep using a snapshot after the server denies access.
-			result =
-				last && (status === "failed" || status === "rateLimited")
-					? { ...last, refreshError: status }
-					: { url, paperKey, status, verificationAtStart: verification };
-		}
+		const result = await readReview({
+			url,
+			paperKey,
+			vaultPath,
+			meta,
+			action,
+			verification,
+			last,
+		});
 		setState((previous) => (previous === pending ? result : previous));
 	}
 
@@ -212,7 +181,7 @@ export function OpenReviewPanel({
 	const { t } = useTranslation("sidebar", { keyPrefix: "paperInfo.reviews" });
 	const { status, url } = state;
 	return (
-		<div className="flex min-h-0 flex-1 flex-col px-3 pb-2">
+		<div className="flex min-h-0 flex-1 flex-col px-3 pb-2 in-data-[slot=dialog-content]:px-0">
 			<div className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
 				<a
 					href={url}
