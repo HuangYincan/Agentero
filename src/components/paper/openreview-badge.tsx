@@ -76,7 +76,7 @@ export function OpenReviewBadge({
 			}}
 			onDoubleClick={(e) => e.stopPropagation()}
 			className={cn(
-				"inline-flex h-5 max-w-full min-w-0 shrink-0 items-center gap-1 rounded-md px-1 text-[11px] font-medium text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+				"inline-flex h-5 max-w-full min-w-0 shrink-0 items-center gap-1 rounded-md px-1 text-[11px] font-medium text-muted-foreground openreview-action transition-colors duration-(--motion-duration-micro) focus-visible:ring-2 focus-visible:ring-ring",
 				summary?.reviewCount && "bg-muted/75 text-foreground",
 				count > 0 && "bg-amber-500/10 text-amber-800 dark:text-amber-300",
 				className,
