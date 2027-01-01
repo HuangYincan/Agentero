@@ -1,7 +1,7 @@
 import { ExternalLink, RefreshCw } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { OpenReviewGuide } from "@/components/sidebar/openreview-guide";
+import { OpenReviewChatActions } from "@/components/sidebar/openreview-chat";
 import { openReviewInSidebar } from "@/components/sidebar/openreview-link";
 import { OpenReviewRow } from "@/components/sidebar/openreview-row";
 import { useOpenReviewTranslation } from "@/components/sidebar/use-openreview-translation";
@@ -100,8 +100,10 @@ function ReviewList({ forum }: { forum: OpenReviewForum }) {
 export function OpenReviewPanel({
 	state,
 	load,
+	paperPath,
 }: {
 	state: ReviewState;
+	paperPath?: string;
 	load: (verify?: boolean) => Promise<void>;
 }) {
 	const { t } = useTranslation("sidebar", { keyPrefix: "paperInfo.reviews" });
@@ -142,7 +144,14 @@ export function OpenReviewPanel({
 			>
 				{status === "ready" ? (
 					<>
-						<OpenReviewGuide forum={state.forum} />
+						{state.forum.notes.length > 0 && (
+							<div className="@container/reviews flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 border-b py-2">
+								<OpenReviewChatActions
+									forum={state.forum}
+									paperPath={paperPath}
+								/>
+							</div>
+						)}
 						<ReviewList forum={state.forum} />
 					</>
 				) : (

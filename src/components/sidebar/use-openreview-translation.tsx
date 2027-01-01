@@ -38,8 +38,7 @@ export function useOpenReviewTranslation(url: string) {
 		i18n.language,
 	].join(":");
 	const [selection, setSelection] = useState<Selection | null>(null);
-	const { task, run, stop } =
-		useOpenReviewTask<Map<string, string>>("translate");
+	const { task, run, stop } = useOpenReviewTask<Map<string, string>>();
 	const [original, setOriginal] = useState(false);
 	const [done, setDone] = useState(0);
 

@@ -14,7 +14,7 @@ type Task<T> =
 
 /** A reader action belongs to the mounted forum. Refresh and Back both
  * unmount the content, so late replies cannot populate the next discussion. */
-export function useOpenReviewTask<T>(kind: "guide" | "translate") {
+export function useOpenReviewTask<T>() {
 	const { t, i18n } = useTranslation("sidebar", {
 		keyPrefix: "paperInfo.reviews",
 	});
@@ -43,13 +43,8 @@ export function useOpenReviewTask<T>(kind: "guide" | "translate") {
 		// Agent and provider errors can contain prompt fragments or request
 		// details. Keep actionable local messages without echoing raw errors.
 		const raw = errorText(error);
-		const noAgent = i18n.t(
-			kind === "guide"
-				? "viewer:pdfAsk.noAgent"
-				: "viewer:selection.translateNoAgent",
-		);
+		const noAgent = i18n.t("viewer:selection.translateNoAgent");
 		if (raw === noAgent) return noAgent;
-		if (kind === "guide") return t("guideFailed");
 		if (!isTranslateUpstreamError(raw)) {
 			const translated = displayTranslateError(raw);
 			if (translated !== raw) return translated;

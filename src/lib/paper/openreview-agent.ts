@@ -11,10 +11,7 @@ import { isRemoteVaultHandle } from "@/lib/vault/remote/remote-vault";
 import { getVaultPath } from "@/lib/vault/store";
 
 /** Resolve the provider once per action. Each passage still gets a fresh turn. */
-export async function prepareOpenReviewAgent(
-	seat: "translate" | "qa",
-	signal: AbortSignal,
-) {
+export async function prepareOpenReviewAgent(signal: AbortSignal) {
 	signal.throwIfAborted();
 	const settings = loadSettings();
 	// Keep remote routing, but use the agent scratch directory locally.
@@ -22,18 +19,12 @@ export async function prepareOpenReviewAgent(
 	const vault = getVaultPath();
 	const vaultPath = vault && isRemoteVaultHandle(vault) ? vault : undefined;
 	const { agentId, modelId } = resolveTranslateAgent(
-		seat === "translate" ? settings.translate : settings.pdfAsk,
+		settings.translate,
 		await listAgents().catch(() => null),
 	);
 	signal.throwIfAborted();
 	if (!agentId) {
-		throw new Error(
-			i18n.t(
-				seat === "translate"
-					? "viewer:selection.translateNoAgent"
-					: "viewer:pdfAsk.noAgent",
-			),
-		);
+		throw new Error(i18n.t("viewer:selection.translateNoAgent"));
 	}
 	return async (prompt: string) => {
 		signal.throwIfAborted();
@@ -54,7 +45,7 @@ export async function prepareOpenReviewAgent(
 						agentId,
 						modelId,
 						vaultPath,
-						workflow: seat === "translate" ? "translate" : "openreview",
+						workflow: "translate",
 						personalPrompt: "",
 						responseLanguage: "auto",
 						prompt,

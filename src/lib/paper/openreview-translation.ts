@@ -44,7 +44,7 @@ export async function translateReviewPassages(
 		customUser: settings.customUser,
 		agent:
 			settings.provider === "agent"
-				? { runOnce: await prepareOpenReviewAgent("translate", signal) }
+				? { runOnce: await prepareOpenReviewAgent(signal) }
 				: undefined,
 	};
 	const translated = new Map<string, string>();

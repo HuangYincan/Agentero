@@ -72,15 +72,9 @@ fn build_workflow_system_text(
     )
 }
 
-// These callers supply the complete task, source material and output language.
-// The chat envelope would add unrelated vault and personal instructions.
-fn is_closed_workflow(workflow: &str) -> bool {
-    matches!(workflow, "translate" | "openreview")
-}
-
 /// Build session-level static instructions for ACP `sessionCapabilities.systemPrompt`.
 ///
-/// Returns `None` for closed transforms so they never receive
+/// Returns `None` for closed transforms (`translate`) so they never receive
 /// conflicting chat, language, personal, or UI instructions.
 pub fn build_static_system_prompt(
     workflow: Option<&str>,
@@ -91,7 +85,7 @@ pub fn build_static_system_prompt(
     cli: Option<StaticCliContext<'_>>,
 ) -> Option<String> {
     let workflow = workflow.unwrap_or("free");
-    if is_closed_workflow(workflow) {
+    if workflow == "translate" {
         return None;
     }
 
@@ -240,8 +234,12 @@ pub fn build_prompt(
         .map(|t| format!("Target path (Vault-relative): `{t}`\n"))
         .unwrap_or_default();
 
-    // Keep the same boundary on adapters without system prompt support.
-    if is_closed_workflow(workflow) {
+    // Translation is a closed transform. The caller already puts engine rules
+    // first and the source text last. Prefixing "User request:" makes the
+    // model treat that as a chat turn and ask what the user wants.
+    // `language_directive` and the personal prompt would also override the
+    // requested target language.
+    if workflow == "translate" {
         return format!("{target_line}{user_prompt}");
     }
 
