@@ -16,22 +16,32 @@ import {
 // Keep review text plain. Blank lines separate paragraphs, and common list
 // markers get a hanging indent even when a translation omits the space.
 function ReviewParagraphs({ text }: { text: string }) {
-	const paragraphs = text.matchAll(/[^\r\n]+(?:\r?\n[^\r\n]+)*/g);
+	const source = text.replace(/\r\n?/g, "\n");
 	return (
-		<div className="space-y-2 whitespace-pre-wrap">
-			{Array.from(paragraphs, ({ 0: body, index }) => {
-				const marker = body.match(
+		<div className="whitespace-pre-wrap">
+			{Array.from(source.matchAll(/[^\n]+/g), ({ 0: line, index }) => {
+				const marker = line.match(
 					/^(?:[-•]|\(\d{1,3}\))(?=[ \t]|\p{Script=Han})[ \t]*/u,
 				)?.[0];
-				return marker ? (
-					<p key={index} className="flex items-baseline gap-2">
-						<span className="shrink-0 text-muted-foreground tabular-nums">
-							{marker}
-						</span>
-						<span className="min-w-0">{body.slice(marker.length)}</span>
-					</p>
-				) : (
-					<p key={index}>{body}</p>
+				return (
+					<div
+						key={index}
+						className={cn(
+							source.endsWith("\n\n", index) && "mt-2",
+							marker && "flex items-baseline gap-2",
+						)}
+					>
+						{marker ? (
+							<>
+								<span className="shrink-0 text-muted-foreground tabular-nums">
+									{marker}
+								</span>
+								<span className="min-w-0">{line.slice(marker.length)}</span>
+							</>
+						) : (
+							line
+						)}
+					</div>
 				);
 			})}
 		</div>
