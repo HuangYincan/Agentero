@@ -25,6 +25,7 @@ export function OpenReviewImportRow({ vaultPath }: { vaultPath: string }) {
 	return (
 		<SettingsRow label={t("label")} htmlFor={id} description={t("description")}>
 			<Switch
+				className="enabled:hover:ring-2 enabled:hover:ring-foreground/20 enabled:active:ring-foreground/30"
 				id={id}
 				checked={enabled}
 				onCheckedChange={(value) => {
