@@ -1,14 +1,8 @@
-import {
-	ChevronRight,
-	ExternalLink,
-	FolderOpen,
-	MessageSquare,
-	RefreshCw,
-} from "lucide-react";
+import { ExternalLink, FolderOpen, RefreshCw } from "lucide-react";
 import { useEffect, useEffectEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { openReviewInSidebar } from "@/components/sidebar/openreview-link";
-import { OpenReviewPosts } from "@/components/sidebar/openreview-thread";
+import { OpenReviewRow } from "@/components/sidebar/openreview-row";
 import { Button } from "@/components/ui/button";
 import {
 	events,
@@ -18,11 +12,7 @@ import {
 } from "@/generated/bindings";
 import { useTauriEvent } from "@/hooks/use-tauri-event";
 import type { PaperMetadata } from "@/lib/paper";
-import {
-	openReviewSpeaker,
-	openReviewThreads,
-	shortOpenReviewScore,
-} from "@/lib/paper/openreview";
+import { openReviewThreads } from "@/lib/paper/openreview";
 import {
 	indexReviewResult,
 	type ReviewListener,
@@ -125,7 +115,7 @@ export function useOpenReview(
 	return { current, load, close: () => setState(null) };
 }
 
-function ReviewList({ forum, url }: { forum: OpenReviewForum; url: string }) {
+function ReviewList({ forum }: { forum: OpenReviewForum }) {
 	const { t } = useTranslation("sidebar", { keyPrefix: "paperInfo.reviews" });
 	const threads = openReviewThreads(forum.notes);
 	return (
@@ -133,64 +123,9 @@ function ReviewList({ forum, url }: { forum: OpenReviewForum; url: string }) {
 			{!threads.some(({ note }) => note.kind === "review") && (
 				<p className="py-2 text-xs text-muted-foreground">{t("empty")}</p>
 			)}
-			{threads.map((thread) => {
-				const { note, replies, reviewNumber } = thread;
-				return (
-					<details key={note.id} className="group/review">
-						<summary className="sticky top-0 z-10 flex cursor-pointer list-none flex-wrap items-center gap-1 rounded-sm bg-sidebar py-2 text-xs hover:bg-muted in-data-[slot=dialog-content]:not-hover:bg-popover focus-visible:ring-1 focus-visible:ring-ring @[13rem]/reviews:gap-x-2 [&::-webkit-details-marker]:hidden">
-							<span className="inline-flex items-center gap-1 font-medium">
-								<ChevronRight
-									className="size-3.5 text-muted-foreground group-open/review:rotate-90"
-									aria-hidden
-								/>
-								{reviewNumber
-									? t("review", { number: reviewNumber })
-									: note.kind === "reviewerComment"
-										? openReviewSpeaker(note, t)
-										: t(note.kind)}
-							</span>
-							{note.decision && (
-								<span className="font-medium [overflow-wrap:anywhere]">
-									{note.decision}
-								</span>
-							)}
-							{(["rating", "confidence"] as const).map((key) => {
-								const value = note[key];
-								return value ? (
-									<span
-										key={key}
-										className="min-w-0 truncate text-caption text-muted-foreground"
-										title={value}
-									>
-										{t(key)} <span className="sr-only">{value}</span>
-										<strong
-											aria-hidden
-											className="text-foreground tabular-nums"
-										>
-											{shortOpenReviewScore(value)}
-										</strong>
-									</span>
-								) : null;
-							})}
-							{replies.length > 0 && (
-								<span
-									className="ml-auto inline-flex items-center gap-1 text-caption text-muted-foreground"
-									title={t("replies", { count: replies.length })}
-								>
-									<MessageSquare className="size-3" aria-hidden />
-									<span aria-hidden>{replies.length}</span>
-									<span className="sr-only">
-										{t("replies", { count: replies.length })}
-									</span>
-								</span>
-							)}
-						</summary>
-						<div className="flex flex-col gap-3 pb-3">
-							<OpenReviewPosts thread={thread} url={url} />
-						</div>
-					</details>
-				);
-			})}
+			{threads.map((thread) => (
+				<OpenReviewRow key={thread.note.id} forum={forum} thread={thread} />
+			))}
 		</div>
 	);
 }
@@ -293,7 +228,7 @@ export function OpenReviewPanel({
 								)}
 							</p>
 						)}
-						<ReviewList forum={state.forum} url={url} />
+						<ReviewList forum={state.forum} />
 					</div>
 				) : (
 					<div className="flex flex-col items-start gap-2 py-2 text-xs text-muted-foreground">
