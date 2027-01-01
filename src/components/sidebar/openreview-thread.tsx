@@ -13,6 +13,31 @@ import {
 	type ReviewThread,
 } from "@/lib/paper/openreview";
 
+// Keep review text plain. Blank lines separate paragraphs, and common list
+// markers get a hanging indent even when a translation omits the space.
+function ReviewParagraphs({ text }: { text: string }) {
+	const paragraphs = text.matchAll(/[^\r\n]+(?:\r?\n[^\r\n]+)*/g);
+	return (
+		<div className="space-y-2 whitespace-pre-wrap">
+			{Array.from(paragraphs, ({ 0: body, index }) => {
+				const marker = body.match(
+					/^(?:[-•]|\(\d{1,3}\))(?=[ \t]|\p{Script=Han})[ \t]*/u,
+				)?.[0];
+				return marker ? (
+					<p key={index} className="flex items-baseline gap-2">
+						<span className="shrink-0 text-muted-foreground tabular-nums">
+							{marker}
+						</span>
+						<span className="min-w-0">{body.slice(marker.length)}</span>
+					</p>
+				) : (
+					<p key={index}>{body}</p>
+				);
+			})}
+		</div>
+	);
+}
+
 function NoteText({
 	note,
 	isReply = false,
@@ -24,22 +49,24 @@ function NoteText({
 }) {
 	const { t } = useTranslation("sidebar", { keyPrefix: "paperInfo.reviews" });
 	return (
-		<div className="select-text space-y-2 text-xs leading-relaxed @[18rem]/reviews:text-sm @[18rem]/reviews:leading-normal [overflow-wrap:anywhere]">
+		<div className="select-text space-y-5 text-sm leading-[1.75] tracking-normal text-foreground/90 @[24rem]/reviews:text-base @[24rem]/reviews:leading-[1.75] [overflow-wrap:anywhere]">
 			{(isReply ? REVIEW_FIELDS : REVIEW_BODY_FIELDS).map((key) =>
 				note[key] ? (
-					<div key={key}>
-						<div className="mb-0.5 font-medium text-muted-foreground text-xs">
+					<section key={key}>
+						<h3 className="mb-1.5 font-semibold text-base leading-snug text-foreground">
 							{t(key)}
-						</div>
-						<p className="whitespace-pre-wrap">
-							{key === "rating" || key === "confidence" || key === "decision"
-								? note[key]
-								: render(note[key])}
-						</p>
-					</div>
+						</h3>
+						<ReviewParagraphs
+							text={
+								key === "rating" || key === "confidence" || key === "decision"
+									? note[key]
+									: render(note[key])
+							}
+						/>
+					</section>
 				) : null,
 			)}
-			{note.text && <p className="whitespace-pre-wrap">{render(note.text)}</p>}
+			{note.text && <ReviewParagraphs text={render(note.text)} />}
 		</div>
 	);
 }
@@ -54,7 +81,7 @@ function showParent(button: HTMLButtonElement, id: string) {
 	const start = bounds.top;
 	const { top, bottom } = target.getBoundingClientRect();
 	if (top < start || bottom > bounds.bottom)
-		viewport.scrollTop += top - start - 4;
+		viewport.scrollTop += top - start - 16;
 }
 
 /** Link to the direct parent, even when other responses arrived in between. */
@@ -102,13 +129,13 @@ export function OpenReviewPosts({
 				tabIndex={-1}
 				className={cn(
 					"group/post flow-root min-w-0 shrink-0 outline-none",
-					index > 0 && "@[15rem]/reviews:ml-3",
+					index > 0 && "rounded-lg bg-muted/60 p-3 @[24rem]/reviews:p-4",
 				)}
 			>
 				<a
 					className={cn(
 						TREE_ROW_TEXT_STATE,
-						"group/source float-right ml-1 inline-grid h-5 min-w-5 place-items-center rounded-sm text-caption tabular-nums group-focus/post:text-brand-ink focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring",
+						"group/source float-right ml-2 inline-grid h-6 min-w-6 place-items-center rounded-sm text-xs tabular-nums group-focus/post:text-brand-ink focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring",
 					)}
 					href={openReviewPostHref(url, note.id)}
 					onClick={openReviewInSidebar}
@@ -119,7 +146,7 @@ export function OpenReviewPosts({
 				>
 					<ExternalLink
 						className={cn(
-							"col-start-1 row-start-1 size-3",
+							"col-start-1 row-start-1 size-3.5",
 							index > 0 &&
 								"opacity-0 group-hover/source:opacity-100 group-focus-visible/source:opacity-100",
 						)}
@@ -138,13 +165,13 @@ export function OpenReviewPosts({
 						title={quote ? `${jump}\n${quote}` : jump}
 						aria-label={`${speaker} ${t("respondsTo", { target })}`}
 						aria-description={quote || undefined}
-						className="group/reply mb-0.5 flex min-h-5 cursor-pointer flex-wrap items-baseline gap-x-1.5 text-left text-xs leading-5 outline-none [overflow-wrap:anywhere] focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
+						className="group/reply mb-1.5 flex min-h-6 cursor-pointer flex-wrap items-baseline gap-x-1.5 text-left text-sm leading-6 outline-none [overflow-wrap:anywhere] focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
 						onClick={(e) => showParent(e.currentTarget, parent.id)}
 					>
-						<span className="font-medium group-focus/post:text-brand-ink group-focus/post:underline group-focus/post:underline-offset-2">
+						<span className="font-semibold group-focus/post:text-brand-ink group-focus/post:underline group-focus/post:underline-offset-2">
 							{speaker}
 						</span>
-						<span className="inline-flex min-w-0 items-baseline gap-1 text-caption text-muted-foreground group-hover/reply:text-foreground group-hover/reply:underline">
+						<span className="inline-flex min-w-0 items-baseline gap-1 text-xs text-muted-foreground group-hover/reply:text-foreground group-hover/reply:underline">
 							<ArrowRight className="size-3 shrink-0 self-center" aria-hidden />
 							{target}
 						</span>
