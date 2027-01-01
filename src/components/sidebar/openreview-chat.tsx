@@ -64,6 +64,7 @@ export function OpenReviewChatActions({
 					size="xs"
 					variant="ghost"
 					className="openreview-action"
+					data-review-chat=""
 					title={t("analyzeHint")}
 					onClick={analyze}
 				>
