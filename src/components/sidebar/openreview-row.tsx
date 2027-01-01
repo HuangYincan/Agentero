@@ -2,6 +2,7 @@ import { ChevronRight, MessageSquare } from "lucide-react";
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { openReviewInSidebar } from "@/components/sidebar/openreview-link";
+import type { ReviewTranslationRequest } from "@/components/sidebar/use-openreview-translation";
 import {
 	ContextMenu,
 	ContextMenuContent,
@@ -20,22 +21,47 @@ import { type LinkModifiers, openWebLink } from "@/lib/workspace/open-web-link";
 
 function OpenPostItem({ href }: { href: string }) {
 	const { t } = useTranslation("app");
-	// Radix activates Enter/Space via element.click(), which loses the
-	// keyboard modifiers. Keep them for just that synchronous click.
+	// Radix calls element.click() for keyboard activation and drag-release.
+	// Retain just this gesture's modifiers through that synchronous click.
 	const keys = useRef<LinkModifiers | null>(null);
+	function captureKeys({ metaKey, ctrlKey }: LinkModifiers) {
+		keys.current = { metaKey, ctrlKey };
+		queueMicrotask(() => {
+			keys.current = null;
+		});
+	}
 	return (
 		<ContextMenuItem
 			data-review-open=""
+			onPointerUp={captureKeys}
 			onKeyDown={(event) => {
-				if (event.key !== "Enter" && event.key !== " ") return;
-				keys.current = { metaKey: event.metaKey, ctrlKey: event.ctrlKey };
-				queueMicrotask(() => {
-					keys.current = null;
-				});
+				if (event.key === "Enter" || event.key === " ") captureKeys(event);
 			}}
 			onClick={(event) => openWebLink(href, keys.current ?? event, "sidebar")}
 		>
 			{t("sidebarTabs.open")}
+		</ContextMenuItem>
+	);
+}
+
+// Radix mounts menu items only while the menu is open. Prepare text for
+// this group alone and reuse it if the user requests a translation.
+function TranslatePostItem({
+	thread,
+	onSelect,
+}: {
+	thread: ReviewThread;
+	onSelect: (passages: string[]) => void;
+}) {
+	const { t } = useTranslation("sidebar", { keyPrefix: "paperInfo.reviews" });
+	const passages = reviewPassages([thread.note, ...thread.replies]);
+	if (!passages.length) return null;
+	return (
+		<ContextMenuItem
+			title={t("translateHint")}
+			onSelect={() => onSelect(passages)}
+		>
+			{t(thread.replies.length ? "translateThread" : "translate")}
 		</ContextMenuItem>
 	);
 }
@@ -47,11 +73,7 @@ export function OpenReviewRow({
 }: {
 	forum: OpenReviewForum;
 	thread: ReviewThread;
-	onTranslate: (
-		thread: ReviewThread,
-		label: string,
-		trigger: HTMLAnchorElement | null,
-	) => void;
+	onTranslate: (request: ReviewTranslationRequest) => void;
 }) {
 	const { t, i18n } = useTranslation("sidebar", {
 		keyPrefix: "paperInfo.reviews",
@@ -119,14 +141,12 @@ export function OpenReviewRow({
 			</ContextMenuTrigger>
 			<ContextMenuContent className="w-40 min-w-0 max-w-[calc(50vw-0.75rem)]">
 				<OpenPostItem href={href} />
-				{reviewPassages([note, ...replies]).length > 0 && (
-					<ContextMenuItem
-						title={t("translateHint")}
-						onSelect={() => onTranslate(thread, label, trigger.current)}
-					>
-						{t(replies.length ? "translateThread" : "translate")}
-					</ContextMenuItem>
-				)}
+				<TranslatePostItem
+					thread={thread}
+					onSelect={(passages) =>
+						onTranslate({ thread, label, passages, trigger: trigger.current })
+					}
+				/>
 				<ContextMenuItem
 					onSelect={() =>
 						void copyTextToClipboard(href, {
