@@ -134,7 +134,9 @@ export function OpenReviewPanel({
 				{status === "ready" ? (
 					<>
 						{state.forum.notes.length > 0 && (
-							<OpenReviewChatButton forum={state.forum} />
+							<div className="@container/reviews border-b py-2">
+								<OpenReviewChatButton forum={state.forum} />
+							</div>
 						)}
 						<ReviewList forum={state.forum} />
 					</>
