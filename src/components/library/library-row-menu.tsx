@@ -23,6 +23,7 @@ import {
 import type { MouseEvent as ReactMouseEvent, ReactNode } from "react";
 import { createContext, useContext, useState } from "react";
 import { OpenReviewIcon } from "@/components/icons/paper-service-icons";
+import { usePaperCompletionActions } from "@/components/library/hooks/use-paper-completion-actions";
 import {
 	type CellT,
 	isMissingLocalPdf,
@@ -252,6 +253,22 @@ export function LibraryRowMenu({
 	);
 }
 
+function CompletionItems({
+	papers,
+	Item,
+}: {
+	papers: PaperLibraryRow[];
+	Item: typeof ContextMenuItem | typeof DropdownMenuItem;
+}) {
+	const actions = usePaperCompletionActions(papers);
+	return actions.map((action) => (
+		<Item key={action.id} disabled={action.disabled} onSelect={action.onSelect}>
+			{action.icon}
+			{action.label}
+		</Item>
+	));
+}
+
 export function LibraryPaperMenuItems({
 	row,
 	mode,
@@ -342,6 +359,9 @@ export function LibraryPaperMenuItems({
 						{t("papersLibrary.rowReanalyzeLayout")}
 					</Item>
 				) : null}
+				{canEditMeta ? (
+					<CompletionItems papers={selectedPapers} Item={Item} />
+				) : null}
 				{canEditMeta && missing.length > 0 ? (
 					<Item
 						onSelect={() => {
@@ -420,6 +440,7 @@ export function LibraryPaperMenuItems({
 					{t("papersLibrary.rowReanalyzeLayout")}
 				</Item>
 			) : null}
+			{canEditMeta ? <CompletionItems papers={[p]} Item={Item} /> : null}
 			{canEditMeta && p.type === "html" ? (
 				<Item disabled={recapturing} onSelect={() => onRecaptureWebpage(p)}>
 					{recapturing ? (

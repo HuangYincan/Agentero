@@ -663,11 +663,11 @@ export function GeneralPane({
 									<SelectValue />
 								</SelectTrigger>
 								<SelectContent>
-									<SelectItem value="external">
-										{t("general.browser.external")}
-									</SelectItem>
 									<SelectItem value="sidebar">
 										{t("general.browser.sidebar")}
+									</SelectItem>
+									<SelectItem value="external">
+										{t("general.browser.external")}
 									</SelectItem>
 								</SelectContent>
 							</Select>
