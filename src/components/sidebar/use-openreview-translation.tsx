@@ -12,18 +12,15 @@ import {
 } from "@/components/ui/dialog";
 import { useSettings } from "@/hooks/use-app-stores";
 import type { ReviewThread } from "@/lib/paper/openreview";
-import {
-	reviewPassages,
-	translateReviewPassages,
-} from "@/lib/paper/openreview-translation";
+import { translateReviewPassages } from "@/lib/paper/openreview-translation";
 
-type Selection = {
+export type ReviewTranslationRequest = {
 	thread: ReviewThread;
 	label: string;
 	trigger: HTMLAnchorElement | null;
 	passages: string[];
-	language: string;
 };
+type Selection = ReviewTranslationRequest & { language: string };
 
 // One task per open discussion. Start only from the menu or an explicit
 // retry. Switching papers or changing translation services cancels the work.
@@ -57,15 +54,9 @@ export function useOpenReviewTranslation(url: string) {
 		setDone(0);
 		void run((signal) => translateReviewPassages(passages, signal, setDone));
 	}
-	function translateThread(
-		thread: ReviewThread,
-		label: string,
-		trigger: HTMLAnchorElement | null,
-	) {
-		const passages = reviewPassages([thread.note, ...thread.replies]);
-		if (!passages.length) return;
-		setSelection({ thread, label, trigger, passages, language });
-		start(passages);
+	function translateThread(request: ReviewTranslationRequest) {
+		setSelection({ ...request, language });
+		start(request.passages);
 	}
 	function close() {
 		stop();
