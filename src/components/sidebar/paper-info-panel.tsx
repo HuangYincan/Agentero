@@ -591,7 +591,7 @@ export function PaperInfoPanel({
 	const openreviewUrl = targets.openreviewUrl;
 	const forumUrl = openReviewSourceHref(openreviewUrl);
 	const reviews = useOpenReview(forumUrl, vaultPath, meta);
-	const showingReviews = open && !!reviews.current;
+	const showingReviews = !!reviews.current;
 	const infoBody = useRef<HTMLDivElement>(null);
 	const reviewButton = useRef<HTMLButtonElement>(null);
 	const scrollBeforeReviews = useRef(0);
@@ -708,7 +708,7 @@ export function PaperInfoPanel({
 							{paperId}
 						</button>
 					) : null}
-					{showingReviews && (
+					{open && showingReviews && (
 						<Button
 							type="button"
 							size="xs"
