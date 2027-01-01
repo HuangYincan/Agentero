@@ -1,20 +1,22 @@
-//! arXiv daily recommendation — rank new arXiv papers against the Vault library.
+//! Daily paper recommendations ranked against the Vault library.
 //!
-//! Candidates come from the arXiv category RSS feeds; the corpus is every
-//! library paper that has an abstract. Both sides are embedded through the
+//! Candidates come from arXiv RSS or public OpenReview submissions. The
+//! corpus is the recent library papers with abstracts. Both sides are embedded through the
 //! user's OpenAI-compatible endpoint (Settings → Agent → Embedding) and scored
 //! by cosine similarity weighted by how recently each corpus paper was added.
 //!
-//! Vectors and the last run are cached in `catalog.sqlite` (schema v6), so a
+//! Vectors and the last run are cached in `catalog.sqlite`, so a
 //! same-day open reuses the previous result without touching the network.
 
 use crate::error::AppError;
 use crate::features::paper::catalog::papers;
 use crate::features::paper::catalog::with_catalog;
 use crate::features::paper::discovery::embeddings;
+mod openreview;
 mod parse;
 use crate::http;
 use chrono::Utc;
+pub use openreview::recommend_openreview;
 use rusqlite::{Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -165,21 +167,23 @@ fn parse_run_row(row: (String, String, String)) -> Option<RecommendResult> {
 }
 
 fn read_run(conn: &Connection, key: &str) -> Result<Option<RecommendResult>, AppError> {
-    let row: Option<(String, String, String)> = conn
-        .query_row(
-            "SELECT computed_at, params_json, results_json FROM discovery_runs WHERE key = ?1",
-            [key],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
-        )
-        .optional()
-        .map_err(AppError::from)?;
-    Ok(row.and_then(parse_run_row))
+    Ok(stored_run(conn, key)?.and_then(parse_run_row))
+}
+
+fn stored_run(conn: &Connection, key: &str) -> Result<Option<(String, String, String)>, AppError> {
+    conn.query_row(
+        "SELECT computed_at, params_json, results_json FROM discovery_runs WHERE key = ?1",
+        [key],
+        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+    )
+    .optional()
+    .map_err(AppError::from)
 }
 
 fn latest_run_result(conn: &Connection) -> Result<Option<RecommendResult>, AppError> {
     let row: Option<(String, String, String)> = conn
         .query_row(
-            "SELECT computed_at, params_json, results_json FROM discovery_runs
+            "SELECT computed_at, params_json, results_json FROM discovery_runs WHERE source = 'arxiv'
              ORDER BY computed_at DESC LIMIT 1",
             [],
             |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
@@ -192,7 +196,7 @@ fn latest_run_result(conn: &Connection) -> Result<Option<RecommendResult>, AppEr
 fn latest_run_params(conn: &Connection) -> Result<Option<RunParams>, AppError> {
     let row: Option<String> = conn
         .query_row(
-            "SELECT params_json FROM discovery_runs ORDER BY computed_at DESC LIMIT 1",
+            "SELECT params_json FROM discovery_runs WHERE source = 'arxiv' ORDER BY computed_at DESC LIMIT 1",
             [],
             |r| r.get(0),
         )
@@ -207,18 +211,37 @@ fn write_run(
     params: &RunParams,
     result: &RecommendResult,
 ) -> Result<(), AppError> {
+    store_items(
+        conn,
+        "arxiv",
+        key,
+        params,
+        &result.computed_at,
+        &result.items,
+    )
+}
+
+fn store_items<T: Serialize>(
+    conn: &Connection,
+    source: &str,
+    key: &str,
+    params: &RunParams,
+    computed_at: &str,
+    items: &[T],
+) -> Result<(), AppError> {
     conn.execute(
         "INSERT INTO discovery_runs(key, source, computed_at, params_json, results_json)
-         VALUES(?1, 'arxiv', ?2, ?3, ?4)
+         VALUES(?1, ?2, ?3, ?4, ?5)
          ON CONFLICT(key) DO UPDATE SET
             computed_at = excluded.computed_at,
             params_json = excluded.params_json,
             results_json = excluded.results_json",
         rusqlite::params![
             key,
-            result.computed_at,
+            source,
+            computed_at,
             serde_json::to_string(params)?,
-            serde_json::to_string(&result.items)?
+            serde_json::to_string(items)?
         ],
     )
     .map_err(AppError::from)?;
@@ -704,113 +727,36 @@ pub async fn recommend(
         }
     }
 
-    let Some((base_url, api_key, model)) = embedding else {
-        return Err(AppError::message(ERR_NO_EMBEDDING));
-    };
-    let endpoint_candidates = embeddings::embedding_endpoint_candidates(&base_url);
-    if endpoint_candidates.is_empty() {
-        return Err(AppError::message(ERR_NO_EMBEDDING));
-    }
-
-    // Corpus: library papers with an abstract, newest-added first.
-    let corpus_texts = {
-        let vault = vault_root.to_path_buf();
-        let mut rows = papers::list_all_unique_by_id(&vault)?
-            .into_iter()
-            .filter_map(|row| {
-                let abstract_text = row.abstract_text.unwrap_or_default();
-                if abstract_text.trim().is_empty() {
-                    return None;
-                }
-                Some((row.added_at, embed_text(&row.title, &abstract_text)))
-            })
-            .collect::<Vec<_>>();
-        rows.sort_by(|a, b| b.0.cmp(&a.0));
-        rows.truncate(MAX_CORPUS);
-        rows.into_iter().map(|(_, text)| text).collect::<Vec<_>>()
-    };
-    if corpus_texts.is_empty() {
-        return Err(AppError::message("recommend.empty_corpus"));
-    }
-
+    let ranking = Ranking::new(vault_root, embedding)?;
     let candidates = fetch_candidates(&categories).await?;
-    if candidates.is_empty() {
-        return Err(AppError::message("recommend.no_candidates"));
-    }
-
-    let candidate_texts: Vec<String> = candidates
-        .iter()
-        .map(|c| embed_text(&c.title, &c.abstract_text))
-        .collect();
-
-    let mut resolved_endpoint: Option<String> = None;
-    let mut corpus_vectors = embed_all(
-        vault_root,
-        &endpoint_candidates,
-        &mut resolved_endpoint,
-        api_key.as_deref(),
-        &model,
-        &corpus_texts,
-    )
-    .await?;
-    let mut candidate_vectors = embed_all(
-        vault_root,
-        &endpoint_candidates,
-        &mut resolved_endpoint,
-        api_key.as_deref(),
-        &model,
-        &candidate_texts,
-    )
-    .await?;
-    for v in corpus_vectors.iter_mut() {
-        embeddings::normalize(v);
-    }
-    for v in candidate_vectors.iter_mut() {
-        embeddings::normalize(v);
-    }
-
-    let weights = time_decay_weights(corpus_vectors.len());
-    let mut scored: Vec<RecommendItem> = candidates
+    let scored = ranking
+        .rank(vault_root, candidates, top_n, |c| {
+            embed_text(&c.title, &c.abstract_text)
+        })
+        .await?
         .into_iter()
-        .zip(candidate_vectors.iter())
-        .map(|(candidate, cv)| {
-            let score = corpus_vectors
-                .iter()
-                .zip(weights.iter())
-                .map(|(corpus_vector, weight)| {
-                    // Mismatched dims mean two different models wrote the cache.
-                    if corpus_vector.len() == cv.len() {
-                        embeddings::dot(corpus_vector, cv) * weight
-                    } else {
-                        0.0
-                    }
-                })
-                .sum::<f32>();
-            RecommendItem {
-                arxiv_id: candidate.arxiv_id,
-                title: candidate.title,
-                abstract_text: candidate.abstract_text,
-                url: candidate.url,
-                published_at: candidate.published_at,
-                score,
-            }
+        .map(|(candidate, score)| RecommendItem {
+            arxiv_id: candidate.arxiv_id,
+            title: candidate.title,
+            abstract_text: candidate.abstract_text,
+            url: candidate.url,
+            published_at: candidate.published_at,
+            score,
         })
         .collect();
-    scored.sort_by(|a, b| b.score.total_cmp(&a.score));
-    scored.truncate(top_n);
 
     let result = RecommendResult {
         items: scored,
         computed_at: crate::time::now_rfc3339_millis(),
         categories,
-        corpus_size: corpus_vectors.len(),
+        corpus_size: ranking.corpus_texts.len(),
         reused_cache: false,
     };
     {
         let params = RunParams {
             categories: result.categories.clone(),
             top_n,
-            model: model.clone(),
+            model: ranking.model,
         };
         let key = run_key("arxiv", &params);
         let vault = vault_root.to_path_buf();
@@ -818,6 +764,119 @@ pub async fn recommend(
         with_catalog(&vault, |conn| write_run(conn, &key, &params, &to_store))?;
     }
     Ok(result)
+}
+
+// Sources supply their own candidates. Library selection, vector caching,
+// time decay and the final ranking stay identical for both feeds.
+struct Ranking {
+    endpoint_candidates: Vec<String>,
+    api_key: Option<String>,
+    model: String,
+    corpus_texts: Vec<String>,
+}
+
+impl Ranking {
+    fn new(
+        vault_root: &Path,
+        embedding: Option<(String, Option<String>, String)>,
+    ) -> Result<Self, AppError> {
+        let Some((base_url, api_key, model)) = embedding else {
+            return Err(AppError::message(ERR_NO_EMBEDDING));
+        };
+        let endpoint_candidates = embeddings::embedding_endpoint_candidates(&base_url);
+        if endpoint_candidates.is_empty() {
+            return Err(AppError::message(ERR_NO_EMBEDDING));
+        }
+
+        // Corpus: library papers with an abstract, newest-added first.
+        let corpus_texts = {
+            let mut rows = papers::list_all_unique_by_id(vault_root)?
+                .into_iter()
+                .filter_map(|row| {
+                    let abstract_text = row.abstract_text.unwrap_or_default();
+                    if abstract_text.trim().is_empty() {
+                        return None;
+                    }
+                    Some((row.added_at, embed_text(&row.title, &abstract_text)))
+                })
+                .collect::<Vec<_>>();
+            rows.sort_by(|a, b| b.0.cmp(&a.0));
+            rows.truncate(MAX_CORPUS);
+            rows.into_iter().map(|(_, text)| text).collect::<Vec<_>>()
+        };
+        if corpus_texts.is_empty() {
+            return Err(AppError::message("recommend.empty_corpus"));
+        }
+
+        Ok(Self {
+            endpoint_candidates,
+            api_key,
+            model,
+            corpus_texts,
+        })
+    }
+
+    async fn rank<T>(
+        &self,
+        vault_root: &Path,
+        candidates: Vec<T>,
+        top_n: usize,
+        text: impl Fn(&T) -> String,
+    ) -> Result<Vec<(T, f32)>, AppError> {
+        if candidates.is_empty() {
+            return Err(AppError::message("recommend.no_candidates"));
+        }
+        let candidate_texts: Vec<_> = candidates.iter().map(text).collect();
+        let mut resolved_endpoint: Option<String> = None;
+        let mut corpus_vectors = embed_all(
+            vault_root,
+            &self.endpoint_candidates,
+            &mut resolved_endpoint,
+            self.api_key.as_deref(),
+            &self.model,
+            &self.corpus_texts,
+        )
+        .await?;
+        let mut candidate_vectors = embed_all(
+            vault_root,
+            &self.endpoint_candidates,
+            &mut resolved_endpoint,
+            self.api_key.as_deref(),
+            &self.model,
+            &candidate_texts,
+        )
+        .await?;
+        for v in corpus_vectors.iter_mut() {
+            embeddings::normalize(v);
+        }
+        for v in candidate_vectors.iter_mut() {
+            embeddings::normalize(v);
+        }
+
+        let weights = time_decay_weights(corpus_vectors.len());
+        let mut scored: Vec<_> = candidates
+            .into_iter()
+            .zip(candidate_vectors.iter())
+            .map(|(candidate, cv)| {
+                let score = corpus_vectors
+                    .iter()
+                    .zip(weights.iter())
+                    .map(|(corpus_vector, weight)| {
+                        // Mismatched dims mean two different models wrote the cache.
+                        if corpus_vector.len() == cv.len() {
+                            embeddings::dot(corpus_vector, cv) * weight
+                        } else {
+                            0.0
+                        }
+                    })
+                    .sum::<f32>();
+                (candidate, score)
+            })
+            .collect();
+        scored.sort_by(|a, b| b.1.total_cmp(&a.1));
+        scored.truncate(top_n);
+        Ok(scored)
+    }
 }
 
 #[cfg(test)]

@@ -1,5 +1,5 @@
 /**
- * arXiv daily recommendation — Host IPC.
+ * Daily paper recommendations — Host IPC.
  *
  * Ranks today's arXiv papers against the Vault library (embedding similarity
  * weighted toward recently added papers). The Host reuses its stored same-day
@@ -29,7 +29,7 @@ export type {
 export const ERR_NO_EMBEDDING = "recommend.no_embedding";
 /** Host marker for "library has no abstracts to compare against". */
 export const ERR_EMPTY_CORPUS = "recommend.empty_corpus";
-/** Host marker for "the arXiv feeds returned nothing usable". */
+/** Host marker for "the feed returned nothing usable". */
 export const ERR_NO_CANDIDATES = "recommend.no_candidates";
 /** Host marker for "the embedding endpoint did not respond to the probe". */
 export const ERR_PROBE_FAILED = "recommend.probe_failed";
@@ -156,4 +156,11 @@ export async function recommendArxivLast(
 		{ fallback: "recommend.failed" },
 	);
 	return result ?? null;
+}
+
+/** A same-day, per-library run. The host resolves the saved embedding endpoint. */
+export function recommendOpenReview(vaultPath: string) {
+	return callCommand(() => commands.recommendOpenreview(vaultPath), {
+		fallback: "recommend.failed",
+	});
 }

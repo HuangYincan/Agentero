@@ -1,4 +1,4 @@
-import { Loader2 } from "lucide-react";
+import { Library, Loader2, Sparkles } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { OpenReviewIcon } from "@/components/icons/paper-service-icons";
@@ -15,6 +15,11 @@ import {
 } from "@/components/paper/openreview-search";
 import { PaperTitle } from "@/components/paper/paper-title";
 import { useReviewImports } from "@/components/plaza/plaza-openreview-import";
+import {
+	OpenReviewLibrary,
+	ReviewCollection,
+} from "@/components/plaza/plaza-openreview-papers";
+import { OpenReviewRecommendations } from "@/components/plaza/plaza-openreview-recommendations";
 import { Button } from "@/components/ui/button";
 import { useLibraryStore, useVaultStore } from "@/hooks/use-app-stores";
 import {
@@ -40,11 +45,48 @@ export function PlazaOpenReviewView({
 	active?: boolean;
 }) {
 	const vault = useVaultStore((s) => s.vaultPath);
+	return (
+		<div className={cn("flex h-full min-h-0 min-w-0 flex-col", className)}>
+			<ReviewPage key={vault ?? ""} vault={vault} active={active} />
+		</div>
+	);
+}
+
+function ReviewPage({
+	vault,
+	active,
+}: {
+	vault: string | null;
+	active: boolean;
+}) {
+	const { t } = useTranslation("sidebar", { keyPrefix: "openReviewDiscovery" });
+	const [source, setSource] = useState<"library" | "recommended" | null>(null);
+	const local = vault && !isRemoteVaultHandle(vault) ? vault : null;
 	const search = useReviewSearch();
 	const hasResults = !!search.items?.length;
 	const landing = !hasResults && search.pending !== "replace";
+	if (source) {
+		return (
+			<ReviewCollection
+				title={t(source === "library" ? "localLibrary" : "recommended")}
+				onBack={() => setSource(null)}
+			>
+				{source === "library"
+					? local && (
+							<OpenReviewLibrary
+								vault={local}
+								initialQuery={search.query.term}
+								active={active}
+							/>
+						)
+					: local && (
+							<OpenReviewRecommendations vault={local} active={active} />
+						)}
+			</ReviewCollection>
+		);
+	}
 	return (
-		<div className={cn("flex h-full min-h-0 min-w-0 flex-col", className)}>
+		<>
 			<div
 				className={cn(
 					!landing
@@ -59,8 +101,8 @@ export function PlazaOpenReviewView({
 					)}
 				>
 					{landing && (
-						<h2 className="mb-6 flex items-center justify-center gap-[0.28em] text-[clamp(1.5rem,8cqi,2.75rem)] leading-none tracking-[-0.045em] font-semibold">
-							<OpenReviewIcon className="size-[0.94em]" />
+						<h2 className="mb-6 flex items-center justify-center gap-[0.28em] text-[clamp(min(1.5rem,13cqi),8cqi,2.75rem)] leading-none tracking-[-0.045em] font-semibold">
+							<OpenReviewIcon className="size-[0.94em] shrink-0" />
 							OpenReview
 						</h2>
 					)}
@@ -70,18 +112,36 @@ export function PlazaOpenReviewView({
 						active={active}
 					/>
 					<ReviewSearchFeedback search={search} />
-					{landing && <MoreReviewResults search={search} />}
+					{landing && (
+						<>
+							<MoreReviewResults search={search} />
+							<div className="mt-5 flex flex-wrap justify-center gap-2 @min-[22rem]/review-home:gap-3">
+								{(["library", "recommended"] as const).map((option) => {
+									const fromLibrary = option === "library";
+									const Icon = fromLibrary ? Library : Sparkles;
+									const unavailable = !local;
+									return (
+										<Button
+											key={option}
+											type="button"
+											variant="secondary"
+											className="gap-1.5 px-3 text-xs disabled:pointer-events-auto disabled:cursor-not-allowed disabled:hover:bg-secondary disabled:active:bg-secondary disabled:active:scale-100 @max-[11rem]/review-home:w-full @max-[14rem]/review-home:px-2 @max-[14rem]/review-home:[&_svg]:hidden @min-[22rem]/review-home:h-9 @min-[22rem]/review-home:px-4 @min-[22rem]/review-home:text-sm"
+											title={unavailable ? t("localOnly") : undefined}
+											disabled={unavailable || search.busy}
+											onClick={() => setSource(option)}
+										>
+											<Icon className="size-3.5" aria-hidden />
+											{t(fromLibrary ? "localLibrary" : "recommended")}
+										</Button>
+									);
+								})}
+							</div>
+						</>
+					)}
 				</div>
 			</div>
-			{hasResults && (
-				<Results
-					key={vault ?? ""}
-					vault={vault}
-					search={search}
-					active={active}
-				/>
-			)}
-		</div>
+			{hasResults && <Results vault={vault} search={search} active={active} />}
+		</>
 	);
 }
 

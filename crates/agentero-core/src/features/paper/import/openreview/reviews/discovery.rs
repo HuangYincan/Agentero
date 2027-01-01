@@ -11,7 +11,7 @@ use url::Url;
 
 const PAGE_SIZE: usize = 40;
 
-#[derive(Debug, Serialize, specta::Type)]
+#[derive(Debug, serde::Deserialize, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct OpenReviewCandidate {
     pub url: String,
@@ -76,6 +76,84 @@ fn candidate(note: &Value) -> Option<OpenReviewCandidate> {
         authors: public_authors(note),
         venue: venue_label(note),
     })
+}
+
+// Feed candidates must carry a real public forum. Fetch replies with the
+// page, not once per paper, and filter every reply with the reader's ACLs.
+fn reviewed_submission(note: &Value) -> Option<(OpenReviewCandidate, String)> {
+    let paper = candidate(note)?;
+    let id = note["id"].as_str()?;
+    let abstract_text = field(note, &["abstract"])?;
+    let reviewed = note["details"]["directReplies"]
+        .as_array()?
+        .iter()
+        .filter_map(|reply| super::review_note(reply, id))
+        .any(|reply| matches!(reply.kind, super::OpenReviewKind::Review));
+    reviewed.then_some((paper, abstract_text))
+}
+
+pub(crate) async fn reviewed_papers(
+    venues: &[String],
+    day: u32,
+) -> Result<Vec<(OpenReviewCandidate, String)>, AppError> {
+    const PAGE: usize = 20;
+    let mut papers = Vec::new();
+    let mut seen = HashSet::new();
+    let mut error = None;
+    let client = super::super::api_client().map_err(|_| unavailable())?;
+    let endpoint = format!("{}/notes", super::API_ORIGIN);
+    for venue in venues {
+        // TMLR publishes continuously. For annual meetings rotate a window
+        // of accepted submissions so the daily pool changes between releases.
+        let offset = if venue == "TMLR" {
+            0
+        } else {
+            day as usize % 30 * PAGE
+        };
+        let request = client
+            .get(&endpoint)
+            .query(&[
+                ("content.venueid", venue.as_str()),
+                ("sort", "pdate:desc"),
+                ("details", "directReplies"),
+                ("limit", &PAGE.to_string()),
+                ("offset", &offset.to_string()),
+            ])
+            .header(reqwest::header::ACCEPT, "application/json");
+        let data = match super::read_notes(request, &endpoint, false).await {
+            Ok(value) => value,
+            Err(err) => {
+                let blocked = matches!(
+                    err.code(),
+                    "openreview_rate_limited"
+                        | "openreview_verification_required"
+                        | "openreview_access_required"
+                );
+                error = Some(err);
+                if blocked {
+                    break;
+                }
+                continue;
+            }
+        };
+        let Some(notes) = data["notes"].as_array() else {
+            error = Some(unavailable());
+            continue;
+        };
+        papers.extend(
+            notes
+                .iter()
+                .take(PAGE)
+                .filter_map(reviewed_submission)
+                .filter(|(paper, _)| seen.insert(paper.url.clone())),
+        );
+    }
+    if papers.is_empty() {
+        if let Some(err) = error {
+            return Err(err);
+        }
+    }
+    Ok(papers)
 }
 
 fn parse_page(data: &Value, offset: u32) -> Result<OpenReviewSearchPage, AppError> {

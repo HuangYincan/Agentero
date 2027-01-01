@@ -795,6 +795,17 @@
 		"authorSearch": "作者",
 		"searchBy": "查找方式",
 		"backHome": "返回 OpenReview 首页",
+		"localLibrary": "本地论文库",
+		"librarySearch": "搜索本地论文",
+		"libraryLookupHint": "未关联的论文会按标题在 OpenReview 查找。",
+		"libraryNoMatch": "本地论文库中没有匹配的论文。",
+		"libraryEmpty": "还没有可查找评审的论文。",
+		"localOnly": "请先打开本地论文库。",
+		"recommended": "推荐论文",
+		"pickToCheck": "选择论文查看公开评审",
+		"personalized": "根据你的论文库推荐的 OpenReview 论文",
+		"noRecommendations": "暂无包含公开评审的推荐论文。",
+		"recommendationsFailed": "暂时无法加载推荐论文。",
 		"plazaSearch": "标题或链接",
 		"searchOptions": "搜索选项",
 		"queryTitle": "标题、关键词或论坛链接",
@@ -906,9 +917,9 @@
 		"modelscopeInterpretation": "魔搭解读",
 		"codeRepo": "GitHub",
 		"huggingface": "Hugging Face",
-
 		"openInBrowser": "在浏览器中打开 {{label}}",
 		"openInSidebar": "在右侧栏打开 {{label}}",
+
 		"openreview": "OpenReview",
 		"reviews": {
 			"show": "查看评审",

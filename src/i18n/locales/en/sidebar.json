@@ -835,6 +835,17 @@
 		"authorSearch": "Author",
 		"searchBy": "Search by",
 		"backHome": "Back to OpenReview home",
+		"localLibrary": "Library",
+		"librarySearch": "Search library",
+		"libraryLookupHint": "Selecting an unlinked paper searches OpenReview by title.",
+		"libraryNoMatch": "No matching papers in this library.",
+		"libraryEmpty": "There are no eligible papers in this library yet.",
+		"localOnly": "Open a local library to use this option.",
+		"recommended": "Recommended",
+		"pickToCheck": "Select a paper to read the public reviews",
+		"personalized": "OpenReview picks based on your library",
+		"noRecommendations": "No papers with public reviews to recommend yet.",
+		"recommendationsFailed": "Could not load recommendations.",
 		"plazaSearch": "Title or link",
 		"searchOptions": "Search options",
 		"queryTitle": "Title, keywords or forum link",
@@ -946,9 +957,9 @@
 		"modelscopeInterpretation": "ModelScope explainer",
 		"codeRepo": "GitHub",
 		"huggingface": "Hugging Face",
-
 		"openInBrowser": "View {{label}} in your browser",
 		"openInSidebar": "View {{label}} in the right sidebar",
+
 		"openreview": "OpenReview",
 		"reviews": {
 			"show": "View reviews",

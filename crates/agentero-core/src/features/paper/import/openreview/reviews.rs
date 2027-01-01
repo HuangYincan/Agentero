@@ -508,9 +508,17 @@ async fn request_notes(id: &str, verify: bool, include_replies: bool) -> Result<
     } else {
         request
     };
+    read_notes(request, &endpoint, verify).await
+}
+
+async fn read_notes(
+    request: reqwest::RequestBuilder,
+    endpoint: &str,
+    verify: bool,
+) -> Result<Value, AppError> {
     let response = match send_with_account(request.try_clone().ok_or_else(unavailable)?).await {
         Some(r) if !denied(&r) => r,
-        _ => public_notes(request, &endpoint, verify).await?,
+        _ => public_notes(request, endpoint, verify).await?,
     };
     match response.status() {
         StatusCode::NOT_FOUND | StatusCode::GONE => Err(not_public()),

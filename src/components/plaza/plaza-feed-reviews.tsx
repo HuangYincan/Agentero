@@ -13,6 +13,8 @@ import { useOpenReviewIndex } from "@/hooks/use-openreview-index";
 import { matchesVault } from "@/lib/core/path";
 
 import {
+	paperForum,
+	type ReviewCandidate,
 	type ReviewProblem,
 	type ReviewSummary,
 	reviewListing,
@@ -21,13 +23,15 @@ import type { PaperMetadata } from "@/lib/paper/types";
 import { bareArxivId } from "@/lib/plaza/imported";
 import { isRemoteVaultHandle } from "@/lib/vault/remote/remote-vault";
 
-type Card = {
-	arxivId: string;
-	title: string;
-	authors?: string[];
-	publishedAt?: string | null;
-	publishedDate?: string | null;
-};
+type Card =
+	| ReviewCandidate
+	| {
+			arxivId: string;
+			title: string;
+			authors?: string[];
+			publishedAt?: string | null;
+			publishedDate?: string | null;
+	  };
 type Selection = {
 	url: string;
 	summary?: ReviewSummary;
@@ -72,11 +76,17 @@ export function usePlazaFeedReviews<T extends Card>(
 	const owners = useMemo(() => {
 		const result = new Map<string, PaperMetadata | null>();
 		if (!local) return result;
-		const ids = new Set(papers.map((item) => bareArxivId(item.arxivId)));
+		const byForum = papers.some((item) => !("arxivId" in item));
+		const ids = new Set(
+			papers.map((item) =>
+				"arxivId" in item ? bareArxivId(item.arxivId) : item.url,
+			),
+		);
 		for (const paper of library) {
-			const id =
-				bareArxivId(paper.arxiv_id ?? "") ??
-				bareArxivId(paper.path.split(/[/\\]/).pop() ?? "");
+			const id = byForum
+				? paperForum(paper)
+				: (bareArxivId(paper.arxiv_id ?? "") ??
+					bareArxivId(paper.path.split(/[/\\]/).pop() ?? ""));
 			if (id && ids.has(id)) result.set(id, result.has(id) ? null : paper);
 		}
 		return result;
@@ -88,13 +98,20 @@ export function usePlazaFeedReviews<T extends Card>(
 	const index = useOpenReviewIndex(local, matched);
 
 	function forCard(item: T): FeedReview {
-		const id = item.arxivId;
-		const paper = owners.get(bareArxivId(id) ?? id);
+		const direct = !("arxivId" in item);
+		const id = direct ? item.url : item.arxivId;
+		const paper = owners.get(direct ? id : (bareArxivId(id) ?? id));
 		const transient = selected.get(id);
-		const year =
-			Number((item.publishedAt ?? item.publishedDate)?.slice(0, 4)) || null;
+		const year = direct
+			? null
+			: Number((item.publishedAt ?? item.publishedDate)?.slice(0, 4)) || null;
 		const listing = (paper && index.get(paper.path)) || {
-			...reviewListing(transient?.url ?? null, transient?.summary, null, year),
+			...reviewListing(
+				direct ? item.url : (transient?.url ?? null),
+				transient?.summary,
+				direct ? item.venue : null,
+				year,
+			),
 			problem: transient?.problem,
 		};
 
@@ -112,12 +129,12 @@ export function usePlazaFeedReviews<T extends Card>(
 						authors: item.authors?.length
 							? item.authors
 							: (paper?.authors ?? []),
-						publication: paper?.publication,
+						publication: direct ? item.venue : paper?.publication,
 						year: paper?.year,
 					},
-					matchOnOpen: true,
+					matchOnOpen: !direct,
 					paper: paper ?? undefined,
-					url: listing.url,
+					url: direct ? item.url : listing.url,
 					candidates: listing.candidates,
 				},
 			}));
