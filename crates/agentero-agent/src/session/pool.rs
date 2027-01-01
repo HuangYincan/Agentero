@@ -12,6 +12,7 @@
 use crate::acp::client::close_acp_session_best_effort;
 use crate::acp::terminal::AcpTerminalManager;
 use crate::budget::POOL_TAKE_WAIT;
+use crate::context_turn::PassiveContext;
 use crate::models::AgentModelsEvent;
 use crate::remote_host::RemoteAgentLaunch;
 use crate::session::config::SessionConfigState;
@@ -209,7 +210,7 @@ pub struct AgentWarmPool {
     /// Absent key means no turn has been recorded in this process yet (fresh,
     /// restarted, forked, or compacted session); `Some(None)` means the prior
     /// turn explicitly had no active passive source.
-    passive_context_by_session: Mutex<HashMap<(String, String), Option<String>>>,
+    passive_context_by_session: Mutex<HashMap<(String, String), Option<PassiveContext>>>,
     closed: AtomicBool,
     changed: Notify,
     visibility: SessionVisibility,
@@ -314,7 +315,7 @@ impl AgentWarmPool {
         &self,
         agent_id: &str,
         session_id: &str,
-    ) -> Option<Option<String>> {
+    ) -> Option<Option<PassiveContext>> {
         let session_id = session_id.trim();
         if session_id.is_empty() {
             return None;
@@ -333,7 +334,7 @@ impl AgentWarmPool {
         &self,
         agent_id: &str,
         session_id: &str,
-        passive: Option<String>,
+        passive: Option<PassiveContext>,
     ) {
         let session_id = session_id.trim();
         if session_id.is_empty() {
@@ -1081,18 +1082,18 @@ mod slot_map_tests {
         let pool = super::AgentWarmPool::new();
         assert_eq!(pool.last_passive_context("codex", "s1"), None);
 
-        pool.record_passive_context("codex", "s1", Some("notes/a.md".into()));
+        pool.record_passive_context("codex", "s1", Some("notes/a.md".to_owned().into()));
         pool.record_passive_context("codex", "s2", None);
-        pool.record_passive_context("claude", "s1", Some("notes/b.md".into()));
+        pool.record_passive_context("claude", "s1", Some("notes/b.md".to_owned().into()));
 
         assert_eq!(
             pool.last_passive_context("codex", "s1"),
-            Some(Some("notes/a.md".into()))
+            Some(Some("notes/a.md".to_owned().into()))
         );
         assert_eq!(pool.last_passive_context("codex", "s2"), Some(None));
         assert_eq!(
             pool.last_passive_context("claude", "s1"),
-            Some(Some("notes/b.md".into()))
+            Some(Some("notes/b.md".to_owned().into()))
         );
 
         // Dropping a session clears its tracked passive state.
@@ -1105,7 +1106,7 @@ mod slot_map_tests {
         assert_eq!(pool.last_passive_context("codex", "s2"), None);
         assert_eq!(
             pool.last_passive_context("claude", "s1"),
-            Some(Some("notes/b.md".into()))
+            Some(Some("notes/b.md".to_owned().into()))
         );
     }
 }

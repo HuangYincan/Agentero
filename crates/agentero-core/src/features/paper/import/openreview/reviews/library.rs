@@ -96,7 +96,7 @@ pub fn cached_summaries(
     Ok(paths
         .into_iter()
         .filter_map(|path| {
-            let forum = cache::cached_for_list(&vault, &path)?;
+            let forum = cache::cached_discussion(&vault, &path)?;
             Some(summarize(path, forum))
         })
         .collect())
