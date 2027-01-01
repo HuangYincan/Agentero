@@ -740,7 +740,11 @@ export function PaperInfoPanel({
 					inert={!open}
 				>
 					{reviews.current ? (
-						<OpenReviewPanel state={reviews.current} load={reviews.load} />
+						<OpenReviewPanel
+							state={reviews.current}
+							load={reviews.load}
+							paperPath={meta?.path || undefined}
+						/>
 					) : !meta ? (
 						<p className="px-3 pb-3 text-muted-foreground text-xs leading-snug">
 							{t("paperInfo.selectPrompt")}

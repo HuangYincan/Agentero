@@ -107,6 +107,8 @@ export type AgentSessionHandoffMessage =
 	| AgentSessionHandoffReady;
 
 export type ComposerAttachment = {
+	/** Only this explicit action sends a turn. Ordinary attachments stay drafts. */
+	preset?: "openreview";
 	paths?: string[];
 	selections: SelectionContext[];
 	visualDrafts?: VisualDraft[];
