@@ -117,16 +117,14 @@ fn valid_dir(dir: &Path) -> bool {
     dir.symlink_metadata().is_ok_and(|m| m.is_dir()) && dir.canonicalize().is_ok_and(|p| p == dir)
 }
 
-// The list is read-only. Do not create directories, migrate files or start a
-// network request merely because a library or a folder became visible.
-pub(super) fn cached_for_list(vault: &Path, path: &str) -> Option<OpenReviewForum> {
-    let (rel, target) = resolve(vault, path)?;
+// Only a validated, fresh snapshot for the catalog's current forum. Never
+// migrate a file, create a folder or fetch a paper to build context.
+pub fn cached_discussion(vault: &Path, path: &str) -> Option<OpenReviewForum> {
+    let vault = vault.canonicalize().ok()?;
+    let (rel, target) = resolve(&vault, path)?;
     let _guard = target.begin(None).ok()?;
-    let file = target.dir().join(CACHE_FILE);
-    if !valid_dir(file.parent()?) {
-        return None;
-    }
-    let paper = papers::get_by_path(vault, &rel).ok()??;
+    let file = file_for(&target, false)?;
+    let paper = papers::get_by_path(&vault, &rel).ok()??;
     read(&file, &record_id(&paper)?)
 }
 

@@ -93,6 +93,7 @@ export function OpenReviewSearch({
 								<InputGroupButton
 									size="icon-xs"
 									disabled={busy}
+									className="openreview-action"
 									aria-label={t("backHome")}
 									title={t("backHome")}
 									onClick={() =>
@@ -137,7 +138,7 @@ export function OpenReviewSearch({
 										aria-label={optionsLabel}
 										title={optionsLabel}
 										className={cn(
-											"relative",
+											"openreview-action relative",
 											options && "bg-accent text-foreground",
 										)}
 									>
@@ -161,7 +162,7 @@ export function OpenReviewSearch({
 									disabled={busy}
 									aria-label={submitLabel}
 									title={submitLabel}
-									className="text-foreground"
+									className="openreview-action text-foreground"
 								>
 									{busy ? (
 										<Loader2 className="animate-spin" aria-hidden />
@@ -187,6 +188,7 @@ export function OpenReviewSearch({
 			>
 				<form onSubmit={submit} className="flex flex-col gap-2">
 					<SegmentedControl
+						itemClassName="openreview-action"
 						fullWidth
 						size="xs"
 						ariaLabel={t("searchBy")}
@@ -212,6 +214,7 @@ export function OpenReviewSearch({
 							variant="ghost"
 							size="xs"
 							disabled={!options}
+							className="openreview-action"
 							onClick={() => change({ byAuthor: false, group: "" })}
 						>
 							{t("clear")}
@@ -258,7 +261,7 @@ export function MoreReviewResults({ search }: { search: ReviewSearchState }) {
 			variant="ghost"
 			size="sm"
 			disabled={busy}
-			className="w-full"
+			className="openreview-action w-full"
 			onClick={() => void run(next)}
 		>
 			<ChevronDown aria-hidden />
