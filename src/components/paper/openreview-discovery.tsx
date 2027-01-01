@@ -148,7 +148,7 @@ export function OpenReviewDialog({
 					// Let the existing viewer or chat receive focus after navigation.
 					if (
 						event.target instanceof Element &&
-						(event.target.closest("[data-review-chat]") ||
+						(event.target.closest("[data-review-chat], [data-review-open]") ||
 							(event.defaultPrevented && event.target.closest("a[href]")))
 					) {
 						returnFocus.current = null;
